@@ -86,6 +86,11 @@ Depois de alterar, `python3 tools/design.py` gera
 Tipo de letra Inter (SIL OFL 1.1, `assets/fonts/OFL.txt`); ícones Lucide
 (ISC, `design/icons/LICENSE`).
 
+## Licença
+
+MIT — ver [LICENSE](LICENSE). O tipo de letra Inter e os ícones Lucide têm as
+suas próprias licenças (ver Design).
+
 ## Requisitos de rede
 
 - Os dispositivos têm de se alcançar por IP (sem isolamento de clientes no
