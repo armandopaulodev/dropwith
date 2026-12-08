@@ -80,12 +80,35 @@ abstract final class PlatformBridge {
     required String title,
     required String text,
     bool urgent = false,
+    List<String> open = const [],
   }) => _call('notifyInfo', {
     'id': id,
     'title': title,
     'text': text,
     'urgent': urgent,
+    'open': open,
   });
+
+  /// Barra de progresso do sistema para uma transferencia em segundo plano.
+  static Future<void> notifyProgress({
+    required int id,
+    required String title,
+    required String text,
+    required int percent,
+  }) => _call('notifyProgress', {
+    'id': id,
+    'title': title,
+    'text': text,
+    'percent': percent,
+  });
+
+  /// Abre um ficheiro recebido (ou a pasta, se forem varios) nas apps do
+  /// sistema. [paths] sao os locais devolvidos por [saveToDownloads].
+  static Future<bool> openReceived(List<String> paths) async =>
+      await _call<bool>('openReceived', {'paths': paths}) ?? false;
+
+  static Future<bool> openNotificationSettings() async =>
+      await _call<bool>('openNotificationSettings') ?? false;
 
   static Future<void> cancelNotification(int id) =>
       _call('cancelNotification', {'id': id});

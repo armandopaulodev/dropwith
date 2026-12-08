@@ -114,6 +114,9 @@ void main() {
     expect(find.textContaining('quer enviar ficheiros'), findsOneWidget);
     await tester.tap(find.text('Aceitar'));
     await settle(() => sent.state == TransferState.done);
+    await settle(
+      () => find.textContaining('Recebido de Portatil').evaluate().isNotEmpty,
+    );
     // Terminada, sai de "Em curso" e fica no separador Transferencias.
     await tester.tap(find.text('Transferências'));
     await settle(

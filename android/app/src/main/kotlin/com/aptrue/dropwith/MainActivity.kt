@@ -19,13 +19,24 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         DropwithEngine.activity = WeakReference(this)
         // Depois de uma rotacao ou recriacao a partilha ja foi tratada.
-        if (savedInstanceState == null) ShareInbox.accept(this, intent)
+        if (savedInstanceState == null) {
+            ShareInbox.accept(this, intent)
+            openReceived(intent)
+        }
+    }
+
+    /** Toque na notificacao de ficheiros recebidos: abre-os. */
+    private fun openReceived(intent: Intent?) {
+        val locations = intent?.getStringArrayListExtra(Opener.EXTRA_OPEN) ?: return
+        intent.removeExtra(Opener.EXTRA_OPEN)
+        Opener.open(this, locations)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         ShareInbox.accept(this, intent)
+        openReceived(intent)
     }
 
     override fun onDestroy() {

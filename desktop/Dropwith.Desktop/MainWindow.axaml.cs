@@ -137,6 +137,49 @@ public partial class MainWindow : Window
         Hide();
     }
 
+    private readonly HashSet<Transfer> _announced = [];
+    private Transfer? _toastTransfer;
+    private DispatcherTimer? _toastTimer;
+
+    /// <summary>Aviso curto no canto da janela; com [received], oferece abrir a pasta.</summary>
+    private void ShowToast(string title, string body, Transfer? received)
+    {
+        ToastTitle.Text = title;
+        ToastBody.Text = body;
+        _toastTransfer = received;
+        ToastAction.IsVisible = received is { Saved.Count: > 0 };
+        ToastIcon.Data = global::Dropwith.Desktop.Icon.Named(received is null ? "IconCircleX" : "IconCircleCheck");
+        ToastIcon.Foreground = Brush(received is null ? "DwError" : "DwSuccess");
+        Toast.Classes.Add("open");
+        _toastTimer?.Stop();
+        _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        _toastTimer.Tick += (_, _) =>
+        {
+            _toastTimer?.Stop();
+            Toast.Classes.Remove("open");
+        };
+        _toastTimer.Start();
+    }
+
+    private void OnToastAction(object? sender, RoutedEventArgs e)
+    {
+        Toast.Classes.Remove("open");
+        if (_toastTransfer is { } transfer)
+        {
+            OpenFolder(Path.GetDirectoryName(transfer.Saved.FirstOrDefault()) ?? _node?.SaveDir ?? DefaultSaveDir);
+        }
+    }
+
+    /// <summary>
+    /// Um pedido chegou sem a janela a frente: notificacao do sistema e, se
+    /// nao houver (ou nao estiver autorizada), a janela aparece.
+    /// </summary>
+    private void Alert(string title, string body)
+    {
+        NativeNotifier.RequestAttention(this);
+        if (!NativeNotifier.Show(title, body) && !IsVisible) BringToFront();
+    }
+
     /// <summary>Mostra a janela e passa-a para a frente.</summary>
     public void BringToFront()
     {
@@ -296,12 +339,29 @@ public partial class MainWindow : Window
         ClearButton.IsVisible = transfers.Any(t => !t.Active);
 
         var pairs = node.PendingPairs;
-        // Um pedido novo com a janela escondida: traz-la para a frente.
-        if (StayInBackground && !IsVisible
-            && (pairs.Any(p => !_pairDialogs.ContainsKey(p))
-                || node.PendingOffers.Any(o => !_offerDialogs.ContainsKey(o))))
+        // Com a janela escondida ou atras de outras, o aviso e do sistema.
+        var away = StayInBackground && (!IsVisible || !IsActive);
+        foreach (var transfer in transfers)
         {
-            BringToFront();
+            if (transfer.Outgoing || transfer.Active || !_announced.Add(transfer)) continue;
+            if (transfer.State is not (TransferState.Done or TransferState.Failed)) continue;
+            var done = transfer.State == TransferState.Done;
+            var title = done ? $"Recebido de {transfer.PeerName}" : $"Falhou a receção de {transfer.PeerName}";
+            var body = done ? Format.FilesSummary(transfer) : Format.ErrorText(transfer.Error);
+            // Dentro da janela sempre; fora dela, tambem pelo sistema.
+            ShowToast(title, body, done ? transfer : null);
+            if (away) NativeNotifier.Show(title, body);
+        }
+        if (away)
+        {
+            foreach (var pair in pairs.Where(p => !_pairDialogs.ContainsKey(p)))
+            {
+                Alert($"{pair.Device.Name} quer emparelhar", "Abra o DropWith para comparar o código.");
+            }
+            foreach (var offer in node.PendingOffers.Where(o => !_offerDialogs.ContainsKey(o)))
+            {
+                Alert($"{offer.Transfer.PeerName} quer enviar", Format.FilesSummary(offer.Transfer));
+            }
         }
         foreach (var pair in pairs)
         {

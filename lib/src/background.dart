@@ -29,6 +29,7 @@ class BackgroundCoordinator {
     this.node, {
     this.notifyOffer = PlatformBridge.notifyOffer,
     this.notifyInfo = PlatformBridge.notifyInfo,
+    this.notifyProgress = PlatformBridge.notifyProgress,
     this.cancelNotification = PlatformBridge.cancelNotification,
     this.setBusy = PlatformBridge.setBusy,
     this.takeShared = PlatformBridge.takeShared,
@@ -48,8 +49,16 @@ class BackgroundCoordinator {
     required String title,
     required String text,
     bool urgent,
+    List<String> open,
   })
   notifyInfo;
+  final Future<void> Function({
+    required int id,
+    required String title,
+    required String text,
+    required int percent,
+  })
+  notifyProgress;
   final Future<void> Function(int id) cancelNotification;
   final Future<void> Function(bool busy) setBusy;
   final Future<List<SharedFile>> Function() takeShared;
@@ -64,6 +73,9 @@ class BackgroundCoordinator {
   /// Pedidos (ofertas e emparelhamentos) com notificacao visivel.
   final Map<Object, int> _requests = {};
   final Set<String> _reported = {};
+
+  /// Transferencias com barra de progresso nas notificacoes.
+  final Map<String, ({int id, int percent, DateTime at})> _progress = {};
   final Map<String, Set<String>> _sharedTransfers = {};
   AppLifecycleListener? _lifecycle;
   Timer? _busyRenewal;
@@ -213,6 +225,38 @@ class BackgroundCoordinator {
       }
     }
 
+    // Barra de progresso do sistema enquanto a janela nao esta a frente.
+    final now = DateTime.now();
+    for (final transfer in transfers) {
+      final shown = _progress[transfer.tid];
+      if (foreground || transfer.state != TransferState.transferring) {
+        if (shown != null) {
+          cancelNotification(shown.id);
+          _progress.remove(transfer.tid);
+        }
+        continue;
+      }
+      final percent = transfer.total == 0
+          ? 0
+          : (100 * transfer.bytesDone / transfer.total).floor();
+      // O Android limita a frequencia de actualizacoes de uma notificacao.
+      if (shown != null &&
+          (shown.percent == percent ||
+              now.difference(shown.at) < const Duration(milliseconds: 400))) {
+        continue;
+      }
+      final id = shown?.id ?? _nextId++;
+      _progress[transfer.tid] = (id: id, percent: percent, at: now);
+      notifyProgress(
+        id: id,
+        title: transfer.outgoing
+            ? 'A enviar para ${transfer.peerName}'
+            : 'A receber de ${transfer.peerName}',
+        text: '${filesSummary(transfer)} · $percent%',
+        percent: percent,
+      );
+    }
+
     for (final transfer in transfers) {
       if (transfer.active || !_reported.add(transfer.tid)) continue;
       final folders = _sharedTransfers.remove(transfer.tid);
@@ -222,7 +266,10 @@ class BackgroundCoordinator {
         notifyInfo(
           id: _nextId++,
           title: 'Recebido de ${transfer.peerName}',
-          text: '${filesSummary(transfer)} · em Downloads/Dropwith',
+          text: transfer.files.length == 1
+              ? '${filesSummary(transfer)} · Toque para abrir'
+              : '${filesSummary(transfer)} · Toque para ver em Downloads/Dropwith',
+          open: transfer.saved,
         );
       } else if (transfer.state == TransferState.failed) {
         notifyInfo(

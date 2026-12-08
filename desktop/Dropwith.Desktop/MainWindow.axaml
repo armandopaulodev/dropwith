@@ -295,6 +295,25 @@
             <Setter Property="Background" Value="{DynamicResource DwAccentSoft}" />
         </Style>
 
+        <!-- ============================== aviso ============================== -->
+        <Style Selector="Border#Toast">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="RenderTransform" Value="translateY(16px)" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.25" />
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.25"
+                                                   Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border#Toast.open">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+            <Setter Property="RenderTransform" Value="translateY(0px)" />
+        </Style>
+
         <!-- ============================= dialogo ============================= -->
         <Style Selector="Border#Overlay">
             <Setter Property="Opacity" Value="0" />
@@ -598,6 +617,25 @@
                 </StackPanel>
             </ScrollViewer>
         </Grid>
+
+        <!-- Aviso curto dentro da janela (ficheiro recebido), no canto inferior direito. -->
+        <Border x:Name="Toast" Grid.ColumnSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="20" Padding="14,12" MaxWidth="420"
+                Background="{DynamicResource DwElevated}" BorderBrush="{DynamicResource DwBorder}"
+                BorderThickness="1" CornerRadius="{DynamicResource DwRadiusMedium}"
+                BoxShadow="0 8 24 0 #66000000">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <local:Icon x:Name="ToastIcon" Data="{StaticResource IconCircleCheck}" Size="22"
+                            Foreground="{DynamicResource DwSuccess}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Margin="12,0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock x:Name="ToastTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="ToastBody" Classes="dim" TextTrimming="CharacterEllipsis"
+                               TextWrapping="NoWrap" />
+                </StackPanel>
+                <Button Grid.Column="2" x:Name="ToastAction" Classes="primary" Content="Abrir pasta"
+                        VerticalAlignment="Center" Click="OnToastAction" />
+            </Grid>
+        </Border>
 
         <!-- Dialogo por cima da janela, um de cada vez -->
         <Border x:Name="Overlay" Grid.ColumnSpan="2" Background="{DynamicResource DwScrim}">

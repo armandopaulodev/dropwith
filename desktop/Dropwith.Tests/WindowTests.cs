@@ -50,6 +50,13 @@ public sealed class WindowTests
     {
         if (Shots is null) return;
         Directory.CreateDirectory(Shots);
+        // Deixa as animacoes de entrada chegar ao fim antes da imagem.
+        for (var i = 0; i < 30; i++)
+        {
+            Thread.Sleep(20);
+            Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
         window.CaptureRenderedFrame()?.Save(Path.Combine(Shots, name + ".png"));
     }
 
@@ -111,6 +118,10 @@ public sealed class WindowTests
             Click(window, "Aceitar");
             await Until(() => !sent.Active);
             Assert.Equal(TransferState.Done, sent.State);
+            // O aviso de ficheiro recebido aparece dentro da janela.
+            await Until(() => Texts(window).Contains("Recebido de Telemóvel do Armando"));
+            Assert.True(window.FindControl<Border>("Toast")!.Classes.Contains("open"));
+            Shot(window, "3b-recebido-aviso");
             await Until(() => Texts(window).Contains("Android · Emparelhado · Disponível · Aceita automaticamente"));
             var second = phone.SendFiles(mine.Identity.Id, [new SendItem(file, "segunda.jpg")]);
             await Until(() => !second.Active);

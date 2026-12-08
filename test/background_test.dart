@@ -59,7 +59,15 @@ void main() {
             required title,
             required text,
             urgent = false,
+            open = const [],
           }) async => log.add('info:$title|$text'),
+      notifyProgress:
+          ({
+            required id,
+            required title,
+            required text,
+            required percent,
+          }) async {},
       cancelNotification: (id) async => log.add('cancel'),
       setBusy: (busy) async => log.add('busy:$busy'),
       takeShared: () async {

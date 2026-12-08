@@ -13,7 +13,9 @@ import android.os.Build
 object Notifier {
     private const val CHANNEL_SERVICE = "service"
     private const val CHANNEL_REQUESTS = "requests"
-    private const val CHANNEL_TRANSFERS = "transfers"
+    private const val CHANNEL_RECEIVED = "received"
+    private const val CHANNEL_PROGRESS = "progress"
+    private const val BRAND = 0xFF2563EB.toInt()
     const val SERVICE_ID = 1
     const val ACTION_ACCEPT = "com.aptrue.dropwith.ACCEPT"
     const val ACTION_DECLINE = "com.aptrue.dropwith.DECLINE"
@@ -34,9 +36,16 @@ object Notifier {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_REQUESTS, "Pedidos de outros dispositivos", NotificationManager.IMPORTANCE_HIGH),
         )
+        // Importancia alta: aparece por cima do ecra, com som.
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_TRANSFERS, "Ficheiros recebidos", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CHANNEL_RECEIVED, "Ficheiros recebidos", NotificationManager.IMPORTANCE_HIGH),
         )
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_PROGRESS, "Transferências em curso", NotificationManager.IMPORTANCE_LOW)
+                .apply { setShowBadge(false) },
+        )
+        // Canal de uma versao anterior, substituido por "received".
+        manager.deleteNotificationChannel("transfers")
     }
 
     @Suppress("DEPRECATION")
@@ -49,6 +58,7 @@ object Notifier {
         }
         return builder
             .setSmallIcon(R.drawable.ic_stat_dropwith)
+            .setColor(BRAND)
             .setContentIntent(openApp(context))
     }
 
@@ -90,6 +100,7 @@ object Notifier {
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_MESSAGE)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(
                 Notification.Action.Builder(
                     null, "Recusar", action(context, ACTION_DECLINE, id, tid),
@@ -103,13 +114,43 @@ object Notifier {
         show(context, id, notification)
     }
 
-    fun info(context: Context, id: Int, title: String, text: String, urgent: Boolean) {
-        val notification = builder(context, if (urgent) CHANNEL_REQUESTS else CHANNEL_TRANSFERS)
+    /** [open]: ficheiros recebidos que o toque na notificacao abre. */
+    fun info(context: Context, id: Int, title: String, text: String, urgent: Boolean, open: List<String>) {
+        val notification = builder(context, if (urgent) CHANNEL_REQUESTS else CHANNEL_RECEIVED)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
+        if (open.isNotEmpty()) {
+            notification.setContentIntent(
+                PendingIntent.getActivity(
+                    context,
+                    id,
+                    Intent(context, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putStringArrayListExtra(Opener.EXTRA_OPEN, ArrayList(open)),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+        }
         show(context, id, notification)
+    }
+
+    /** Barra de progresso do sistema para uma transferencia em segundo plano. */
+    fun progress(context: Context, id: Int, title: String, text: String, percent: Int) {
+        val notification = builder(context, CHANNEL_PROGRESS)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setProgress(100, percent.coerceIn(0, 100), false)
+        try {
+            manager(context).notify(id, notification.build())
+        } catch (e: SecurityException) {
+            // Sem permissao de notificacoes.
+        }
     }
 
     @Suppress("DEPRECATION")

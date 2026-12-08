@@ -22,6 +22,9 @@ public partial class App : Application
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             _window = new MainWindow { StayInBackground = true };
             _window.QuitRequested += () => Quit(desktop);
+            // Clicar numa notificacao do sistema abre a janela no pedido.
+            NativeNotifier.Activated += () => _window?.BringToFront();
+            NativeNotifier.Start();
             desktop.MainWindow = _window;
             AddTrayIcon(desktop);
             // Clique no icone do Dock com a janela fechada.

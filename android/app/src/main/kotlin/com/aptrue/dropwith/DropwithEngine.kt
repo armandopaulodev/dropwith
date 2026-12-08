@@ -146,9 +146,26 @@ object DropwithEngine {
                     call.argument<String>("title")!!,
                     call.argument<String>("text")!!,
                     call.argument<Boolean>("urgent") == true,
+                    call.argument<List<String>>("open") ?: emptyList(),
                 )
                 result.success(null)
             }
+            "notifyProgress" -> {
+                Notifier.progress(
+                    app,
+                    call.argument<Int>("id")!!,
+                    call.argument<String>("title")!!,
+                    call.argument<String>("text")!!,
+                    call.argument<Int>("percent") ?: 0,
+                )
+                result.success(null)
+            }
+            "openReceived" -> result.success(
+                Opener.open(activity?.get() ?: app, call.argument<List<String>>("paths") ?: emptyList()),
+            )
+            "openNotificationSettings" -> result.success(
+                Opener.notificationSettings(activity?.get() ?: app),
+            )
             "cancelNotification" -> {
                 Notifier.cancel(app, call.argument<Int>("id")!!)
                 result.success(null)
@@ -289,6 +306,7 @@ object DropwithEngine {
             throw e
         }
         source.delete()
+        Opener.saved["$folder/$fileName"] = uri
         return "$folder/$fileName"
     }
 }

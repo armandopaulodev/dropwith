@@ -46,6 +46,9 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     node.addListener(_presentRequests);
+    // O que ja terminou antes de o ecra abrir nao e novidade.
+    _announced.addAll(node.transfers.where((t) => !t.active).map((t) => t.tid));
+    node.addListener(_announceReceived);
     widget.background?.shared.addListener(_presentRequests);
     _loadAddresses();
     // A rede muda (Wi-Fi ligado/desligado): o estado mostrado acompanha.
@@ -59,6 +62,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     node.removeListener(_presentRequests);
+    node.removeListener(_announceReceived);
     widget.background?.shared.removeListener(_presentRequests);
     _addressTimer?.cancel();
     super.dispose();
@@ -157,11 +161,45 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _toast(String message) {
+  final Set<String> _announced = {};
+
+  /// Aviso dentro da app quando um ficheiro acaba de chegar (com a app em
+  /// segundo plano, o aviso e a notificacao do sistema).
+  void _announceReceived() {
+    for (final transfer in node.transfers) {
+      if (transfer.outgoing || transfer.active) continue;
+      if (!_announced.add(transfer.tid)) continue;
+      if (transfer.state == TransferState.done) {
+        final canOpen = Platform.isAndroid && transfer.saved.isNotEmpty;
+        _toast(
+          'Recebido de ${transfer.peerName} · ${filesSummary(transfer)}',
+          action: canOpen
+              ? SnackBarAction(
+                  label: transfer.files.length == 1 ? 'Abrir' : 'Abrir pasta',
+                  onPressed: () => _openReceived(transfer),
+                )
+              : null,
+        );
+      } else if (transfer.state == TransferState.failed) {
+        _toast(
+          'Falhou a receção de ${transfer.peerName} · '
+          '${errorText(transfer.error)}',
+        );
+      }
+    }
+  }
+
+  void _toast(String message, {SnackBarAction? action}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: action,
+          duration: Duration(seconds: action == null ? 4 : 6),
+        ),
+      );
   }
 
   Future<void> _rename() async {
@@ -355,7 +393,20 @@ class _HomePageState extends State<HomePage> {
     key: ValueKey(transfer.tid),
     transfer: transfer,
     onCancel: () => node.cancelTransfer(transfer),
+    onOpen:
+        Platform.isAndroid &&
+            !transfer.outgoing &&
+            transfer.state == TransferState.done &&
+            transfer.saved.isNotEmpty
+        ? () => _openReceived(transfer)
+        : null,
   );
+
+  /// Abre o ficheiro recebido (ou a pasta, se forem varios).
+  Future<void> _openReceived(Transfer transfer) async {
+    final opened = await PlatformBridge.openReceived(transfer.saved);
+    if (!opened) _toast('Os ficheiros estão em $_saveWhere.');
+  }
 
   List<Widget> _home(BuildContext context) {
     final c = context.dw;
@@ -580,6 +631,29 @@ class _HomePageState extends State<HomePage> {
                 'permanente.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+            onTap: PlatformBridge.openNotificationSettings,
+            title: const Text(
+              'Notificações',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              'Som e avisos por cima do ecrã para pedidos e ficheiros '
+              'recebidos. Nalguns telemóveis é preciso ligar as '
+              '"notificações flutuantes".',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            trailing: Icon(
+              LucideIcons.chevronRight,
+              size: 18,
+              color: context.dw.dim,
             ),
           ),
         ),
@@ -999,10 +1073,14 @@ class _TransferCard extends StatefulWidget {
     super.key,
     required this.transfer,
     required this.onCancel,
+    this.onOpen,
   });
 
   final Transfer transfer;
   final VoidCallback onCancel;
+
+  /// Recebida e guardada: abrir o ficheiro ou a pasta.
+  final VoidCallback? onOpen;
 
   @override
   State<_TransferCard> createState() => _TransferCardState();
@@ -1137,6 +1215,13 @@ class _TransferCardState extends State<_TransferCard> {
                     tooltip: 'Cancelar',
                     icon: Icon(LucideIcons.x, size: 18, color: c.dim),
                     onPressed: widget.onCancel,
+                  )
+                else if (widget.onOpen != null)
+                  TextButton(
+                    onPressed: widget.onOpen,
+                    child: Text(
+                      transfer.files.length == 1 ? 'Abrir' : 'Abrir pasta',
+                    ),
                   )
                 else
                   const SizedBox(width: 8),

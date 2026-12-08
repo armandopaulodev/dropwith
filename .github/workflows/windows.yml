@@ -81,6 +81,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $files = Get-ChildItem build/installer -Filter *.exe | ForEach-Object { $_.FullName }
-          gh release create '${{ github.ref_name }}' @files `
-            --title 'Dropwith ${{ github.ref_name }}' `
-            --generate-notes
+          # A release pode ja existir (criada a mao com o APK e a app macOS).
+          gh release view '${{ github.ref_name }}' *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload '${{ github.ref_name }}' @files --clobber
+          } else {
+            gh release create '${{ github.ref_name }}' @files `
+              --title 'DropWith ${{ github.ref_name }}' `
+              --generate-notes
+          }

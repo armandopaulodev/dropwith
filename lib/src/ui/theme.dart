@@ -182,6 +182,7 @@ ThemeData dropwithTheme(Brightness brightness) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: c.elevated,
       contentTextStyle: TextStyle(fontFamily: 'Inter', color: c.text),
+      actionTextColor: c.accent,
       shape: RoundedRectangleBorder(
         borderRadius: small,
         side: BorderSide(color: c.border),
