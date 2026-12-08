@@ -4,6 +4,7 @@ import 'package:dropwith/src/core/models.dart';
 import 'package:dropwith/src/core/node.dart';
 import 'package:dropwith/src/core/store.dart';
 import 'package:dropwith/src/ui/home_page.dart';
+import 'package:dropwith/src/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -63,18 +64,23 @@ void main() {
       root.deleteSync(recursive: true);
     });
 
-    await tester.pumpWidget(MaterialApp(home: HomePage(node: a)));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: dropwithTheme(Brightness.dark),
+        home: HomePage(node: a),
+      ),
+    );
     await tester.pump();
-    expect(find.text('Telemovel'), findsOneWidget);
+    expect(find.textContaining('· Telemovel'), findsOneWidget);
     expect(
-      find.textContaining('Abra o Dropwith noutro dispositivo'),
+      find.textContaining('Abra o DropWith noutro dispositivo'),
       findsOneWidget,
     );
 
     // Um dispositivo por emparelhar aparece com o botao certo.
     await tester.runAsync(() => a.addByAddress('127.0.0.1', b.port));
     await tester.pump();
-    expect(find.text('Não emparelhado'), findsOneWidget);
+    expect(find.text('Windows · Por emparelhar'), findsOneWidget);
     expect(find.text('Emparelhar'), findsOneWidget);
 
     // O outro lado inicia o emparelhamento: o pedido abre sozinho.
@@ -93,7 +99,7 @@ void main() {
     await settle(() => a.store.trusted.isNotEmpty);
     expect(await confirmed, isTrue);
     await settle(
-      () => find.text('Emparelhado · disponível').evaluate().isNotEmpty,
+      () => find.text('Emparelhado · Disponível').evaluate().isNotEmpty,
     );
     expect(find.text('Enviar'), findsOneWidget);
 
@@ -108,11 +114,20 @@ void main() {
     expect(find.textContaining('quer enviar ficheiros'), findsOneWidget);
     await tester.tap(find.text('Aceitar'));
     await settle(() => sent.state == TransferState.done);
+    // Terminada, sai de "Em curso" e fica no separador Transferencias.
+    await tester.tap(find.text('Transferências'));
     await settle(
-      () => find.textContaining('Recebido em').evaluate().isNotEmpty,
+      () => find
+          .textContaining('Transferência concluída · Recebido de')
+          .evaluate()
+          .isNotEmpty,
     );
     expect(find.text('Limpar concluídas'), findsOneWidget);
     expect(File('${a.saveDir.path}/relatorio.pdf').lengthSync(), 5000);
+    await tester.tap(find.text('Definições'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Nome deste dispositivo'), findsOneWidget);
+    expect(find.text('Powered by Aptrue'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

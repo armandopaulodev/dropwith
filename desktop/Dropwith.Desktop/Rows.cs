@@ -1,5 +1,9 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
 using Dropwith.Core;
 
 namespace Dropwith.Desktop;
@@ -14,14 +18,21 @@ public abstract class Row : INotifyPropertyChanged
         field = value;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
+
+    /// <summary>Pincel do tema actual (Tokens.axaml), por nome.</summary>
+    protected static IBrush? Brush(string key) =>
+        Application.Current is { } app && app.TryFindResource(key, app.ActualThemeVariant, out var value)
+            ? value as IBrush
+            : null;
 }
 
 /// <summary>Linha de um dispositivo na lista.</summary>
 public sealed class PeerRow(string id) : Row
 {
     private string _name = "";
-    private string _platform = "";
     private string _status = "";
+    private Geometry? _platformIcon;
+    private IBrush? _statusBrush;
     private bool _trusted;
     private bool _canPair;
     private bool _canSend;
@@ -30,37 +41,31 @@ public sealed class PeerRow(string id) : Row
     public PeerView? View { get; private set; }
 
     public string Name { get => _name; private set => Set(ref _name, value); }
-    public string Platform { get => _platform; private set => Set(ref _platform, value); }
     public string Status { get => _status; private set => Set(ref _status, value); }
+    public Geometry? PlatformIcon { get => _platformIcon; private set => Set(ref _platformIcon, value); }
+    public IBrush? StatusBrush { get => _statusBrush; private set => Set(ref _statusBrush, value); }
     public bool Trusted { get => _trusted; private set => Set(ref _trusted, value); }
-    public bool CanPair { get => _canPair; private set { Set(ref _canPair, value); Raise(); } }
-    public bool CanSend { get => _canSend; private set { Set(ref _canSend, value); Raise(); } }
-    public bool HasActions => CanPair || CanSend;
-
-    private bool _hadActions;
-
-    private void Raise()
-    {
-        var has = HasActions;
-        Set(ref _hadActions, has, nameof(HasActions));
-    }
+    public bool CanPair { get => _canPair; private set => Set(ref _canPair, value); }
+    public bool CanSend { get => _canSend; private set => Set(ref _canSend, value); }
 
     public void Update(PeerView view)
     {
         View = view;
         Name = view.Name;
-        Platform = Format.PlatformLabel(view.Platform);
+        PlatformIcon = Icon.Named(view.Platform is "android" or "ios" ? "IconSmartphone" : "IconLaptop");
         Trusted = view.Trusted;
         var reachable = view.Online && view.Host is not null && view.Port is not null;
         CanPair = reachable && (!view.Trusted || view.FingerprintMismatch);
-        CanSend = view.Trusted && !view.FingerprintMismatch;
-        Status = view switch
+        CanSend = view.Trusted && view.Online && !view.FingerprintMismatch;
+        var platform = Format.PlatformLabel(view.Platform);
+        // O estado nunca depende so da cor: ha sempre um texto ao lado.
+        (Status, StatusBrush) = view switch
         {
             { FingerprintMismatch: true } =>
-                "Atenção: este dispositivo mudou de identidade. Só emparelhe de novo se o reinstalou.",
-            { Trusted: true, Online: true } => "Emparelhado · na rede",
-            { Trusted: true } => "Emparelhado · fora da rede",
-            _ => "Na rede · por emparelhar",
+                ("Identidade diferente da emparelhada. Só emparelhe de novo se o reinstalou.", Brush("DwError")),
+            { Trusted: true, Online: true } => ($"{platform} · Emparelhado · Disponível", Brush("DwSuccess")),
+            { Trusted: true } => ($"{platform} · Emparelhado · Fora da rede", Brush("DwDisabled")),
+            _ => ($"{platform} · Disponível · Por emparelhar", Brush("DwAccent")),
         };
     }
 }
@@ -73,9 +78,18 @@ public sealed class TransferRow(Transfer transfer) : Row
     private bool _active;
     private bool _waiting;
     private bool _canOpen;
+    private bool _settled;
+    private Geometry? _stateIcon;
+    private IBrush? _stateBrush;
+    private IBrush? _stateSoftBrush;
+
+    // Velocidade medida a partir dos bytes realmente transferidos.
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private long _sampleBytes;
+    private double _sampleSeconds;
+    private double _speed;
 
     public Transfer Transfer { get; } = transfer;
-    public string Arrow { get; } = transfer.Outgoing ? "↑" : "↓";
     public string Title { get; } = Format.FilesSummary(transfer);
 
     public string Status { get => _status; private set => Set(ref _status, value); }
@@ -84,22 +98,70 @@ public sealed class TransferRow(Transfer transfer) : Row
     public bool Waiting { get => _waiting; private set => Set(ref _waiting, value); }
     public bool CanOpen { get => _canOpen; private set => Set(ref _canOpen, value); }
 
+    /// <summary>Terminou: o icone de estado entra com uma animacao curta.</summary>
+    public bool Settled { get => _settled; private set => Set(ref _settled, value); }
+    public Geometry? StateIcon { get => _stateIcon; private set => Set(ref _stateIcon, value); }
+    public IBrush? StateBrush { get => _stateBrush; private set => Set(ref _stateBrush, value); }
+    public IBrush? StateSoftBrush { get => _stateSoftBrush; private set => Set(ref _stateSoftBrush, value); }
+
+    private void MeasureSpeed(long bytes)
+    {
+        var now = _clock.Elapsed.TotalSeconds;
+        var elapsed = now - _sampleSeconds;
+        if (elapsed < 0.5) return;
+        var current = (bytes - _sampleBytes) / elapsed;
+        // Media movel para o valor nao saltar a cada actualizacao.
+        _speed = _speed <= 0 ? current : _speed * 0.6 + current * 0.4;
+        _sampleBytes = bytes;
+        _sampleSeconds = now;
+    }
+
     public void Update()
     {
         var t = Transfer;
-        var direction = t.Outgoing ? $"Para {t.PeerName}" : $"De {t.PeerName}";
+        var peer = t.PeerName;
         Active = t.Active;
         Waiting = t.State == TransferState.Waiting;
         Progress = t.Progress;
         CanOpen = !t.Outgoing && t.State == TransferState.Done && t.Saved.Count > 0;
-        Status = direction + " · " + t.State switch
+        Settled = !t.Active;
+
+        var (icon, brush) = t.State switch
         {
-            TransferState.Waiting => t.Outgoing ? "à espera de ser aceite" : "à espera da sua resposta",
-            TransferState.Transferring => $"{Format.Size(t.BytesDone)} de {Format.Size(t.Total)}",
-            TransferState.Done => t.Outgoing ? "enviado" : "recebido",
-            TransferState.Declined => t.Outgoing ? "recusado pelo destino" : "recusado",
-            TransferState.Cancelled => "cancelado",
-            _ => Format.ErrorText(t.Error),
+            TransferState.Done => ("IconCircleCheck", "DwSuccess"),
+            TransferState.Failed => ("IconCircleX", "DwError"),
+            TransferState.Declined or TransferState.Cancelled => ("IconX", "DwDisabled"),
+            _ => (t.Outgoing ? "IconUpload" : "IconDownload", "DwAccent"),
         };
+        StateIcon = Icon.Named(icon);
+        StateBrush = Brush(brush);
+        StateSoftBrush = Brush(t.State == TransferState.Done ? "DwGhost" : "DwAccentSoft");
+
+        switch (t.State)
+        {
+            case TransferState.Waiting:
+                Status = t.Outgoing ? $"À espera de {peer}…" : $"De {peer} · À espera da sua resposta";
+                break;
+            case TransferState.Transferring:
+                var done = t.BytesDone;
+                MeasureSpeed(done);
+                var percent = t.Total == 0 ? 0 : (int)Math.Floor(100.0 * done / t.Total);
+                var speed = _speed > 0 ? $" · {Format.Size((long)_speed)}/s" : "";
+                Status = $"{(t.Outgoing ? $"A enviar para {peer}…" : $"A receber de {peer}…")} "
+                    + $"{Format.Size(done)} de {Format.Size(t.Total)} · {percent}%{speed}";
+                break;
+            case TransferState.Done:
+                Status = $"Transferência concluída · {(t.Outgoing ? $"Enviado para {peer}" : $"Recebido de {peer}")}";
+                break;
+            case TransferState.Declined:
+                Status = t.Outgoing ? $"Recusada por {peer}" : $"De {peer} · Recusada";
+                break;
+            case TransferState.Cancelled:
+                Status = $"Transferência cancelada · {(t.Outgoing ? $"Para {peer}" : $"De {peer}")}";
+                break;
+            default:
+                Status = $"Transferência falhou · {Format.ErrorText(t.Error)}";
+                break;
+        }
     }
 }

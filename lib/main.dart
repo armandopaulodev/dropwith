@@ -3,14 +3,32 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'src/background.dart';
 import 'src/core/node.dart';
 import 'src/core/store.dart';
 import 'src/platform_bridge.dart';
 import 'src/ui/home_page.dart';
+import 'src/ui/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const DropwithApp());
+  // O dispositivo arranca aqui e nao num widget: no Android o motor pode ser
+  // iniciado pelo servico de segundo plano, sem janela nenhuma.
+  runApp(DropwithApp(initial: startApp()));
+}
+
+/// O que a app tem a correr: o dispositivo e, no Android, a ligacao as
+/// notificacoes e ao menu "Partilhar".
+typedef AppRuntime = ({DropNode node, BackgroundCoordinator? background});
+
+Future<AppRuntime> startApp() async {
+  final node = await startNode();
+  BackgroundCoordinator? background;
+  if (Platform.isAndroid) {
+    background = BackgroundCoordinator(node);
+    await background.start();
+  }
+  return (node: node, background: background);
 }
 
 /// Cria e arranca o dispositivo com as pastas certas para cada plataforma.
@@ -53,41 +71,40 @@ Future<DropNode> startNode() async {
 }
 
 class DropwithApp extends StatefulWidget {
-  const DropwithApp({super.key});
+  const DropwithApp({super.key, required this.initial});
+
+  final Future<AppRuntime> initial;
 
   @override
   State<DropwithApp> createState() => _DropwithAppState();
 }
 
 class _DropwithAppState extends State<DropwithApp> {
-  late Future<DropNode> _node = startNode();
+  late Future<AppRuntime> _runtime = widget.initial;
 
   @override
   void dispose() {
-    _node.then((node) => node.dispose()).ignore();
+    _runtime.then((runtime) {
+      runtime.background?.dispose();
+      runtime.node.dispose();
+    }).ignore();
     super.dispose();
   }
-
-  ThemeData _theme(Brightness brightness) => ThemeData(
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xFF0F766E),
-      brightness: brightness,
-    ),
-    useMaterial3: true,
-  );
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Dropwith',
+      title: 'DropWith',
       debugShowCheckedModeBanner: false,
-      theme: _theme(Brightness.light),
-      darkTheme: _theme(Brightness.dark),
-      home: FutureBuilder<DropNode>(
-        future: _node,
+      theme: dropwithTheme(Brightness.light),
+      darkTheme: dropwithTheme(Brightness.dark),
+      home: FutureBuilder<AppRuntime>(
+        future: _runtime,
         builder: (context, snapshot) {
-          final node = snapshot.data;
-          if (node != null) return HomePage(node: node);
+          final runtime = snapshot.data;
+          if (runtime != null) {
+            return HomePage(node: runtime.node, background: runtime.background);
+          }
           if (snapshot.hasError) {
             return Scaffold(
               body: Center(
@@ -97,7 +114,7 @@ class _DropwithAppState extends State<DropwithApp> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Text(
-                        'Não foi possível iniciar o Dropwith neste dispositivo.',
+                        'Não foi possível iniciar o DropWith neste dispositivo.',
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 8),
@@ -108,7 +125,7 @@ class _DropwithAppState extends State<DropwithApp> {
                       ),
                       const SizedBox(height: 16),
                       FilledButton(
-                        onPressed: () => setState(() => _node = startNode()),
+                        onPressed: () => setState(() => _runtime = startApp()),
                         child: const Text('Tentar novamente'),
                       ),
                     ],

@@ -13,6 +13,7 @@ public static class HeadlessApp
 {
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UseSkia()
+        .WithInterFont()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 }
 
@@ -77,10 +78,13 @@ public sealed class WindowTests
         using var session = HeadlessUnitTestSession.StartNew(typeof(HeadlessApp));
         await session.Dispatch(async () =>
         {
+            // O tema escuro e o desenho principal; as imagens mostram esse.
+            Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
             var window = new MainWindow(() => mine);
             window.Show();
-            await Until(() => mine.Started && Texts(window).Contains("PC do escritório"));
-            Assert.Contains(Texts(window), t => t.StartsWith("À procura de dispositivos"));
+            await Until(() => mine.Started && Texts(window).Contains("Pronto a transferir · PC do escritório"));
+            Assert.Contains("À procura de dispositivos…", Texts(window));
+            Assert.Contains("Powered by Aptrue", Texts(window));
             Shot(window, "1-vazio");
 
             // O telemovel pede para emparelhar: a janela mostra o codigo.
@@ -91,9 +95,9 @@ public sealed class WindowTests
             Shot(window, "2-emparelhar");
             Click(window, "Coincide");
             Assert.True(await phone.ConfirmPairing(pairing));
-            await Until(() => Texts(window).Contains("Emparelhado · fora da rede"));
+            await Until(() => Texts(window).Contains("Android · Emparelhado · Fora da rede"));
             await mine.AddByAddress("127.0.0.1", phone.Port);
-            await Until(() => Texts(window).Contains("Emparelhado · na rede"));
+            await Until(() => Texts(window).Contains("Android · Emparelhado · Disponível"));
 
             // O telemovel envia: a janela pergunta, aceita-se, e fica recebido.
             var file = Path.Combine(root, "fotografia.jpg");
@@ -104,7 +108,10 @@ public sealed class WindowTests
             Click(window, "Aceitar");
             await Until(() => !sent.Active);
             Assert.Equal(TransferState.Done, sent.State);
-            await Until(() => Texts(window).Any(t => t.EndsWith("recebido")));
+            // Terminada, sai de "Em curso" no Inicio e fica em Transferencias.
+            window.FindControl<RadioButton>("NavTransfers")!.IsChecked = true;
+            await Until(() => Texts(window).Contains(
+                "Transferência concluída · Recebido de Telemóvel do Armando"));
             Assert.Contains(Texts(window), t => t.StartsWith("fotografia.jpg · 293"));
             Assert.True(File.Exists(Path.Combine(mine.SaveDir, "fotografia.jpg")));
             Shot(window, "4-recebido");
@@ -112,10 +119,17 @@ public sealed class WindowTests
             // Daqui para la, pelo nucleo; a janela acompanha.
             var back = mine.SendFiles(phone.Identity.Id, [new SendItem(file, "de volta.jpg")]);
             await Until(() => phone.PendingOffers.Count > 0);
-            Assert.Contains(Texts(window), t => t.EndsWith("à espera de ser aceite"));
+            await Until(() => Texts(window).Contains("À espera de Telemóvel do Armando…"));
             phone.AcceptOffer(phone.PendingOffers.Single());
             await Until(() => !back.Active);
-            await Until(() => Texts(window).Any(t => t.EndsWith("enviado")));
+            await Until(() => Texts(window).Contains(
+                "Transferência concluída · Enviado para Telemóvel do Armando"));
+            Shot(window, "5-transferencias");
+
+            window.FindControl<RadioButton>("NavSettings")!.IsChecked = true;
+            await Until(() => Texts(window).Contains("PC do escritório"));
+            Assert.Contains(mine.SaveDir, Texts(window));
+            Shot(window, "6-definicoes");
 
             window.Close();
             return 0;

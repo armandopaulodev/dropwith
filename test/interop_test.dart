@@ -53,7 +53,9 @@ class DotnetPeer {
     final deadline = DateTime.now().add(const Duration(seconds: 30));
     while (!events.any(matches)) {
       if (DateTime.now().isAfter(deadline)) {
-        fail('sem evento "$name" do .NET\neventos: $events\nstderr: $stderrText');
+        fail(
+          'sem evento "$name" do .NET\neventos: $events\nstderr: $stderrText',
+        );
       }
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
@@ -151,74 +153,80 @@ void main() {
     return file;
   }
 
-  test('Dart emparelha com .NET e os ficheiros passam nos dois sentidos', () async {
-    if (skip != null) return markTestSkipped(skip!);
-    final dart = await dartNode();
-    final dotnet = await dotnetPeer();
-    final started = await dotnet.event('started');
-    final port = started['port'] as int;
+  test(
+    'Dart emparelha com .NET e os ficheiros passam nos dois sentidos',
+    () async {
+      if (skip != null) return markTestSkipped(skip!);
+      final dart = await dartNode();
+      final dotnet = await dotnetPeer();
+      final started = await dotnet.event('started');
+      final port = started['port'] as int;
 
-    final outgoing = await dart.startPairing('127.0.0.1', port);
-    expect(outgoing.device.id, started['id']);
-    expect(outgoing.device.fingerprint, started['fp']);
-    final request = await dotnet.event('pair-request');
-    expect(request['code'], outgoing.code, reason: 'codigo de 6 digitos');
-    expect(await dart.confirmPairing(outgoing), isTrue);
+      final outgoing = await dart.startPairing('127.0.0.1', port);
+      expect(outgoing.device.id, started['id']);
+      expect(outgoing.device.fingerprint, started['fp']);
+      final request = await dotnet.event('pair-request');
+      expect(request['code'], outgoing.code, reason: 'codigo de 6 digitos');
+      expect(await dart.confirmPairing(outgoing), isTrue);
 
-    // Dart -> .NET: ficheiro grande, vazio, com acentos e dentro de pasta.
-    final big = makeFile('grande.bin', 8 * 1024 * 1024 + 123);
-    final accented = makeFile('relatório ção.txt', 3000, seed: 2);
-    final empty = makeFile('vazio.txt', 0);
-    final nested = makeFile('fotos/2026/praia.jpg', 70000, seed: 3);
-    final sent = dart.sendFiles(started['id'] as String, [
-      SendItem(big, 'grande.bin'),
-      SendItem(accented, 'relatório ção.txt'),
-      SendItem(empty, 'vazio.txt'),
-      SendItem(nested, 'fotos/2026/praia.jpg'),
-    ]);
-    await until(() => !sent.active, seconds: 60);
-    expect(sent.state, TransferState.done, reason: '${sent.error}');
-    final received = await dotnet.event(
-      'transfer',
-      where: (e) => e['tid'] == sent.tid,
-    );
-    expect(received['state'], 'done');
-    final saveDir = '${root.path}/dotnet/recebidos';
-    expect(File('$saveDir/grande.bin').readAsBytesSync(), big.readAsBytesSync());
-    expect(
-      File('$saveDir/relatório ção.txt').readAsBytesSync(),
-      accented.readAsBytesSync(),
-    );
-    expect(File('$saveDir/vazio.txt').lengthSync(), 0);
-    expect(
-      File('$saveDir/fotos/2026/praia.jpg').readAsBytesSync(),
-      nested.readAsBytesSync(),
-    );
+      // Dart -> .NET: ficheiro grande, vazio, com acentos e dentro de pasta.
+      final big = makeFile('grande.bin', 8 * 1024 * 1024 + 123);
+      final accented = makeFile('relatório ção.txt', 3000, seed: 2);
+      final empty = makeFile('vazio.txt', 0);
+      final nested = makeFile('fotos/2026/praia.jpg', 70000, seed: 3);
+      final sent = dart.sendFiles(started['id'] as String, [
+        SendItem(big, 'grande.bin'),
+        SendItem(accented, 'relatório ção.txt'),
+        SendItem(empty, 'vazio.txt'),
+        SendItem(nested, 'fotos/2026/praia.jpg'),
+      ]);
+      await until(() => !sent.active, seconds: 60);
+      expect(sent.state, TransferState.done, reason: '${sent.error}');
+      final received = await dotnet.event(
+        'transfer',
+        where: (e) => e['tid'] == sent.tid,
+      );
+      expect(received['state'], 'done');
+      final saveDir = '${root.path}/dotnet/recebidos';
+      expect(
+        File('$saveDir/grande.bin').readAsBytesSync(),
+        big.readAsBytesSync(),
+      );
+      expect(
+        File('$saveDir/relatório ção.txt').readAsBytesSync(),
+        accented.readAsBytesSync(),
+      );
+      expect(File('$saveDir/vazio.txt').lengthSync(), 0);
+      expect(
+        File('$saveDir/fotos/2026/praia.jpg').readAsBytesSync(),
+        nested.readAsBytesSync(),
+      );
 
-    // .NET -> Dart.
-    final back = makeFile('volta/de volta.bin', 5 * 1024 * 1024 + 7, seed: 4);
-    makeFile('volta/sub/nota.txt', 10, seed: 5);
-    dotnet.command('send ${dart.identity.id} ${root.path}/origem/volta');
-    await until(() => dart.pendingOffers.isNotEmpty);
-    final offer = dart.pendingOffers.single;
-    expect(offer.transfer.files.map((f) => f.name), [
-      'volta/de volta.bin',
-      'volta/sub/nota.txt',
-    ]);
-    dart.acceptOffer(offer);
-    await until(() => !offer.transfer.active, seconds: 60);
-    expect(offer.transfer.state, TransferState.done);
-    final dotnetSide = await dotnet.event(
-      'transfer',
-      where: (e) => e['outgoing'] == true,
-    );
-    expect(dotnetSide['state'], 'done', reason: '${dotnetSide['error']}');
-    expect(
-      File('${dart.saveDir.path}/volta/de volta.bin').readAsBytesSync(),
-      back.readAsBytesSync(),
-    );
-    expect(File('${dart.saveDir.path}/volta/sub/nota.txt').lengthSync(), 10);
-  });
+      // .NET -> Dart.
+      final back = makeFile('volta/de volta.bin', 5 * 1024 * 1024 + 7, seed: 4);
+      makeFile('volta/sub/nota.txt', 10, seed: 5);
+      dotnet.command('send ${dart.identity.id} ${root.path}/origem/volta');
+      await until(() => dart.pendingOffers.isNotEmpty);
+      final offer = dart.pendingOffers.single;
+      expect(offer.transfer.files.map((f) => f.name), [
+        'volta/de volta.bin',
+        'volta/sub/nota.txt',
+      ]);
+      dart.acceptOffer(offer);
+      await until(() => !offer.transfer.active, seconds: 60);
+      expect(offer.transfer.state, TransferState.done);
+      final dotnetSide = await dotnet.event(
+        'transfer',
+        where: (e) => e['outgoing'] == true,
+      );
+      expect(dotnetSide['state'], 'done', reason: '${dotnetSide['error']}');
+      expect(
+        File('${dart.saveDir.path}/volta/de volta.bin').readAsBytesSync(),
+        back.readAsBytesSync(),
+      );
+      expect(File('${dart.saveDir.path}/volta/sub/nota.txt').lengthSync(), 10);
+    },
+  );
 
   test('.NET emparelha com Dart e envia depois de aceite', () async {
     if (skip != null) return markTestSkipped(skip!);

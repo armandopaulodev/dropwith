@@ -2,25 +2,26 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:Dropwith.Desktop"
         x:Class="Dropwith.Desktop.MainWindow"
-        Title="Dropwith"
-        Width="480" Height="760" MinWidth="380" MinHeight="480"
+        Title="DropWith"
+        Icon="/Assets/dropwith.ico"
+        Width="900" Height="640" MinWidth="600" MinHeight="460"
         WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource DwBg}"
+        ExtendClientAreaToDecorationsHint="True"
         DragDrop.AllowDrop="True">
     <Window.Styles>
-        <Style Selector="Border.card">
-            <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="16" />
+        <!-- ============================== texto ============================== -->
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource DwText}" />
+            <Setter Property="FontSize" Value="14" />
         </Style>
-        <Style Selector="Border.badge">
-            <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
-            <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Padding" Value="8,4" />
-            <Setter Property="VerticalAlignment" Value="Center" />
+        <Style Selector="TextBlock.dim">
+            <Setter Property="Foreground" Value="{DynamicResource DwDim}" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
-        <Style Selector="Border.badge > TextBlock">
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="FontSize" Value="11" />
+        <Style Selector="TextBlock.title">
+            <Setter Property="FontSize" Value="24" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style Selector="TextBlock.section">
@@ -28,113 +29,553 @@
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <Style Selector="TextBlock.dim">
-            <Setter Property="Opacity" Value="0.7" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="TextWrapping" Value="Wrap" />
+        <Style Selector="local|Icon.dim">
+            <Setter Property="Foreground" Value="{DynamicResource DwDim}" />
         </Style>
-        <Style Selector="WrapPanel.actions > Button">
-            <Setter Property="Margin" Value="0,0,8,0" />
+        <Style Selector="local|Icon.accent">
+            <Setter Property="Foreground" Value="{DynamicResource DwAccent}" />
+        </Style>
+
+        <!-- ============================== cartoes ============================ -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource DwSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DwBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource DwRadiusMedium}" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.15" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <!-- Linhas de listas: entram com um deslize curto. -->
+        <Style Selector="Border.card.row">
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Style.Animations>
+                <Animation Duration="0:0:0.25" Easing="CubicEaseOut">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="TranslateTransform.Y" Value="8" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1" />
+                        <Setter Property="TranslateTransform.Y" Value="0" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="Border.card.row:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource DwDisabled}" />
+        </Style>
+
+        <!-- ============================== botoes ============================= -->
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="{DynamicResource DwRadiusSmall}" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Background" Value="{DynamicResource DwGhost}" />
+            <Setter Property="Foreground" Value="{DynamicResource DwText}" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource DwGhostHover}" />
+            <Setter Property="Foreground" Value="{DynamicResource DwText}" />
+        </Style>
+        <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource DwGhostHover}" />
+            <Setter Property="Foreground" Value="{DynamicResource DwText}" />
+        </Style>
+        <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource DwGhost}" />
+            <Setter Property="Foreground" Value="{DynamicResource DwDisabled}" />
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{DynamicResource DwPrimary}" />
+            <Setter Property="Foreground" Value="{DynamicResource DwOnPrimary}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource DwPrimaryHover}" />
+            <Setter Property="Foreground" Value="{DynamicResource DwOnPrimary}" />
+        </Style>
+        <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource DwPrimary}" />
+            <Setter Property="Foreground" Value="{DynamicResource DwOnPrimary}" />
+        </Style>
+        <Style Selector="Button.text">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource DwAccent}" />
+            <Setter Property="Padding" Value="8,6" />
+        </Style>
+        <Style Selector="Button.text:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource DwAccent}" />
+        </Style>
+        <Style Selector="Button.icon">
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="StackPanel.actions > Button">
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+
+        <!-- ======================= barra lateral ============================= -->
+        <Style Selector="RadioButton.nav">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="Foreground" Value="{DynamicResource DwDim}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="Pill" Background="Transparent" Padding="12,10"
+                            CornerRadius="{DynamicResource DwRadiusSmall}">
+                        <Border.Transitions>
+                            <Transitions>
+                                <BrushTransition Property="Background" Duration="0:0:0.15" />
+                            </Transitions>
+                        </Border.Transitions>
+                        <ContentPresenter Content="{TemplateBinding Content}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="RadioButton.nav:pointerover /template/ Border#Pill">
+            <Setter Property="Background" Value="{DynamicResource DwGhost}" />
+        </Style>
+        <Style Selector="RadioButton.nav:checked">
+            <Setter Property="Foreground" Value="{DynamicResource DwText}" />
+        </Style>
+        <Style Selector="RadioButton.nav:checked /template/ Border#Pill">
+            <Setter Property="Background" Value="{DynamicResource DwAccentSoft}" />
+        </Style>
+        <Style Selector="RadioButton.nav:focus-visible /template/ Border#Pill">
+            <Setter Property="BorderBrush" Value="{DynamicResource DwAccent}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="RadioButton.nav TextBlock">
+            <Setter Property="Foreground" Value="{Binding $parent[RadioButton].Foreground}" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="RadioButton.nav local|Icon">
+            <Setter Property="Foreground" Value="{Binding $parent[RadioButton].Foreground}" />
+        </Style>
+        <Style Selector="RadioButton.nav:checked local|Icon">
+            <Setter Property="Foreground" Value="{DynamicResource DwAccent}" />
+        </Style>
+
+        <!-- Paginas: aparecem com um deslize curto ao mudar de separador. -->
+        <Style Selector="ScrollViewer.page[IsVisible=True]">
+            <Style.Animations>
+                <Animation Duration="0:0:0.25" Easing="CubicEaseOut">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="TranslateTransform.Y" Value="10" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1" />
+                        <Setter Property="TranslateTransform.Y" Value="0" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <!-- ============================ avatares ============================= -->
+        <Style Selector="Border.avatar">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="{DynamicResource DwRadiusMedium}" />
+            <Setter Property="Background" Value="{DynamicResource DwAccentSoft}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.avatar > local|Icon">
+            <Setter Property="Foreground" Value="{DynamicResource DwAccent}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- ================== descoberta: sinal a irradiar =================== -->
+        <Style Selector="Ellipse.ring">
+            <Setter Property="Width" Value="132" />
+            <Setter Property="Height" Value="132" />
+            <Setter Property="Stroke" Value="{DynamicResource DwAccent}" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="StackPanel.searching Ellipse.ring">
+            <Style.Animations>
+                <Animation Duration="0:0:3.2" IterationCount="INFINITE" Easing="CubicEaseOut">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0.7" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="0.3" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="0.3" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="1" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="1" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="StackPanel.searching Ellipse.ring.second">
+            <Style.Animations>
+                <Animation Duration="0:0:3.2" Delay="0:0:1.6" IterationCount="INFINITE" Easing="CubicEaseOut">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0.7" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="0.3" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="0.3" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="1" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="1" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <!-- ============================ progresso ============================ -->
+        <Style Selector="ProgressBar">
+            <Setter Property="Height" Value="6" />
+            <Setter Property="MinHeight" Value="6" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Foreground" Value="{DynamicResource DwAccent}" />
+            <Setter Property="Background" Value="{DynamicResource DwGhost}" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Value" Duration="0:0:0.25" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <!-- O icone de estado de uma transferencia terminada entra a crescer. -->
+        <Style Selector="local|Icon.settled">
+            <Style.Animations>
+                <Animation Duration="0:0:0.35" Easing="CubicEaseOut">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="0.4" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="0.4" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="1" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="1" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <!-- ====================== zona de largar ficheiros =================== -->
+        <Style Selector="Border#DropZone">
+            <Setter Property="Background" Value="{DynamicResource DwSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DwBorder}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="CornerRadius" Value="{DynamicResource DwRadiusLarge}" />
+            <Setter Property="Padding" Value="20,26" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.15" />
+                    <BrushTransition Property="Background" Duration="0:0:0.15" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border#DropZone.dragging">
+            <Setter Property="BorderBrush" Value="{DynamicResource DwAccent}" />
+            <Setter Property="Background" Value="{DynamicResource DwAccentSoft}" />
+        </Style>
+
+        <!-- ============================= dialogo ============================= -->
+        <Style Selector="Border#Overlay">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.2" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border#Overlay.open">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
+        <Style Selector="Border#DialogCard">
+            <Setter Property="RenderTransform" Value="scale(0.95)" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.25"
+                                                   Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border#Overlay.open Border#DialogCard">
+            <Setter Property="RenderTransform" Value="scale(1)" />
         </Style>
     </Window.Styles>
 
-    <Grid>
-        <ScrollViewer>
-            <StackPanel Margin="20" Spacing="14" MaxWidth="640">
+    <Grid ColumnDefinitions="Auto,*">
+        <!-- =========================== barra lateral ========================= -->
+        <Border Background="{DynamicResource DwSurface}" BorderBrush="{DynamicResource DwBorder}"
+                BorderThickness="0,0,1,0" Width="208">
+            <!-- A margem de cima deixa espaco aos botoes da janela no macOS. -->
+            <DockPanel Margin="14,44,14,14">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="4,0,0,22">
+                    <Image Source="/Assets/dropwith.png" Width="36" Height="36" />
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock FontSize="18" FontWeight="Bold">
+                            <Run Text="Drop" /><Run Text="With" Foreground="{DynamicResource DwAccent}" />
+                        </TextBlock>
+                        <TextBlock Classes="dim" Text="DEVICE TO DEVICE" FontSize="9.5" LetterSpacing="1.2" />
+                    </StackPanel>
+                </StackPanel>
 
-                <!-- Este dispositivo -->
-                <Border Classes="card">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="4">
-                            <TextBlock Classes="dim" Text="Este dispositivo" />
-                            <TextBlock x:Name="SelfName" FontSize="20" FontWeight="SemiBold"
-                                       TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
-                            <TextBlock x:Name="SelfAddress" Classes="dim" />
-                            <TextBlock x:Name="SelfWarning" Classes="dim" Foreground="#D9822B" IsVisible="False" />
+                <StackPanel DockPanel.Dock="Bottom" Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,0">
+                        <local:Icon x:Name="NetIcon" Classes="dim" Size="16"
+                                    Data="{StaticResource IconWifiOff}" />
+                        <TextBlock x:Name="NetState" Classes="dim" Text="A iniciar…" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Classes="dim" Text="Powered by Aptrue" FontSize="11.5" Margin="4,0"
+                               Foreground="{DynamicResource DwDisabled}" />
+                </StackPanel>
+
+                <StackPanel>
+                    <RadioButton x:Name="NavHome" Classes="nav" GroupName="nav" IsChecked="True"
+                                 IsCheckedChanged="OnNavigate">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <local:Icon Data="{StaticResource IconHouse}" Size="18" />
+                            <TextBlock Text="Início" />
                         </StackPanel>
-                        <Button Grid.Column="1" x:Name="RenameButton" Content="Mudar nome"
-                                VerticalAlignment="Top" Click="OnRename" IsEnabled="False" />
+                    </RadioButton>
+                    <RadioButton x:Name="NavTransfers" Classes="nav" GroupName="nav" IsCheckedChanged="OnNavigate">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <local:Icon Data="{StaticResource IconArrowLeftRight}" Size="18" />
+                            <TextBlock Grid.Column="1" Text="Transferências" Margin="12,0,0,0" />
+                            <Border Grid.Column="2" x:Name="ActiveBadge" IsVisible="False"
+                                    Background="{DynamicResource DwPrimary}" CornerRadius="9"
+                                    MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0">
+                                <TextBlock x:Name="ActiveCount" FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource DwOnPrimary}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                    </RadioButton>
+                    <RadioButton x:Name="NavSettings" Classes="nav" GroupName="nav" IsCheckedChanged="OnNavigate">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <local:Icon Data="{StaticResource IconSettings2}" Size="18" />
+                            <TextBlock Text="Definições" />
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ============================= conteudo ============================ -->
+        <Grid Grid.Column="1">
+            <!-- Inicio -->
+            <ScrollViewer x:Name="PageHome" Classes="page">
+                <StackPanel Margin="28,44,28,24" Spacing="16" MaxWidth="760">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="title" Text="Drop. Connect. Transfer." />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Ellipse x:Name="ReadyDot" Width="8" Height="8" VerticalAlignment="Center"
+                                     Fill="{DynamicResource DwWarning}" />
+                            <TextBlock x:Name="SelfState" Classes="dim" Text="A iniciar…" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Border x:Name="DropZone">
+                        <StackPanel Spacing="10" HorizontalAlignment="Center">
+                            <local:Icon Data="{StaticResource IconFiles}" Size="34" Classes="accent"
+                                        HorizontalAlignment="Center" />
+                            <TextBlock x:Name="DropTitle" Text="Arraste ficheiros ou pastas para aqui"
+                                       FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="DropSubtitle" Classes="dim" HorizontalAlignment="Center"
+                                       TextAlignment="Center"
+                                       Text="ou escolha-os e diga para que dispositivo vão." />
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center"
+                                        Margin="0,4,0,0">
+                                <Button x:Name="ChooseFilesButton" Classes="primary" Click="OnChooseFiles"
+                                        IsEnabled="False">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <local:Icon Data="{StaticResource IconSend}" Size="16"
+                                                    Foreground="{DynamicResource DwOnPrimary}" />
+                                        <TextBlock Text="Enviar ficheiros" FontWeight="SemiBold" FontSize="13.5"
+                                                   Foreground="{DynamicResource DwOnPrimary}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="ChooseFolderButton" Click="OnChooseFolder" IsEnabled="False">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <local:Icon Data="{StaticResource IconFolder}" Size="16" />
+                                        <TextBlock Text="Enviar pasta" FontWeight="Medium" FontSize="13.5" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                        <TextBlock Classes="section" Text="Dispositivos" />
+                        <Button Grid.Column="1" x:Name="AddButton" Classes="text" Click="OnAddByAddress"
+                                IsEnabled="False">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <local:Icon Data="{StaticResource IconPlus}" Size="16" Classes="accent" />
+                                <TextBlock Text="Adicionar por endereço" FontSize="13.5" FontWeight="Medium"
+                                           Foreground="{DynamicResource DwAccent}" />
+                            </StackPanel>
+                        </Button>
                     </Grid>
-                </Border>
-
-                <!-- Dispositivos -->
-                <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
-                    <TextBlock Classes="section" Text="Dispositivos" />
-                    <Button Grid.Column="1" x:Name="AddButton" Content="Adicionar por endereço"
-                            Click="OnAddByAddress" IsEnabled="False" />
-                </Grid>
-                <TextBlock x:Name="NoPeers" Classes="dim"
-                           Text="À procura de dispositivos na rede… Abra o Dropwith no outro dispositivo, ligado à mesma rede." />
-                <ItemsControl x:Name="PeerList">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="local:PeerRow">
-                            <Border Classes="card" Padding="14" Margin="0,0,0,8">
-                                <StackPanel Spacing="10">
+                    <StackPanel x:Name="NoPeers" Spacing="4" Margin="0,0,0,8">
+                        <Grid Width="132" Height="132" HorizontalAlignment="Center">
+                            <Ellipse Classes="ring" />
+                            <Ellipse Classes="ring second" />
+                            <Border Classes="avatar" Width="48" Height="48" CornerRadius="24">
+                                <local:Icon Data="{StaticResource IconRadioTower}" Size="22" />
+                            </Border>
+                        </Grid>
+                        <TextBlock x:Name="NoPeersTitle" Text="À procura de dispositivos…" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock x:Name="NoPeersHint" Classes="dim" TextAlignment="Center"
+                                   HorizontalAlignment="Center" MaxWidth="340"
+                                   Text="Abra o DropWith no outro dispositivo, ligado à mesma rede." />
+                    </StackPanel>
+                    <ItemsControl x:Name="PeerList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:PeerRow">
+                                <Border Classes="card row" Padding="14">
                                     <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <Border Classes="badge">
-                                            <TextBlock Text="{Binding Platform}" />
+                                        <Border Classes="avatar">
+                                            <local:Icon Data="{Binding PlatformIcon}" Size="20" />
                                         </Border>
-                                        <StackPanel Grid.Column="1" Margin="12,0" Spacing="2">
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                        <StackPanel Grid.Column="1" Margin="12,0" Spacing="3"
+                                                    VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15"
                                                        TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Classes="dim" Text="{Binding Status}" />
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Ellipse Width="7" Height="7" Fill="{Binding StatusBrush}"
+                                                         VerticalAlignment="Center" />
+                                                <TextBlock Classes="dim" Text="{Binding Status}" />
+                                            </StackPanel>
                                         </StackPanel>
-                                        <Button Grid.Column="2" Content="Esquecer" VerticalAlignment="Top"
-                                                IsVisible="{Binding Trusted}" Click="OnForget" />
+                                        <StackPanel Grid.Column="2" Classes="actions" Orientation="Horizontal"
+                                                    VerticalAlignment="Center">
+                                            <Button Classes="primary" Content="Emparelhar"
+                                                    IsVisible="{Binding CanPair}" Click="OnPair" />
+                                            <Button Classes="primary" Content="Enviar"
+                                                    IsVisible="{Binding CanSend}" Click="OnSendFiles" />
+                                            <Button Classes="icon" IsVisible="{Binding CanSend}"
+                                                    ToolTip.Tip="Enviar uma pasta" Click="OnSendFolder">
+                                                <local:Icon Data="{StaticResource IconFolder}" Size="17" />
+                                            </Button>
+                                            <Button Classes="icon" IsVisible="{Binding Trusted}"
+                                                    ToolTip.Tip="Esquecer este dispositivo" Click="OnForget">
+                                                <local:Icon Data="{StaticResource IconX}" Size="17"
+                                                            Classes="dim" />
+                                            </Button>
+                                        </StackPanel>
                                     </Grid>
-                                    <WrapPanel Classes="actions" IsVisible="{Binding HasActions}">
-                                        <Button Content="Emparelhar" IsVisible="{Binding CanPair}" Click="OnPair" />
-                                        <Button Content="Enviar ficheiros" IsVisible="{Binding CanSend}"
-                                                Click="OnSendFiles" />
-                                        <Button Content="Enviar pasta" IsVisible="{Binding CanSend}"
-                                                Click="OnSendFolder" />
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
 
-                <!-- Transferencias -->
-                <Grid x:Name="TransfersHeader" ColumnDefinitions="*,Auto" Margin="0,6,0,0" IsVisible="False">
-                    <TextBlock Classes="section" Text="Transferências" />
-                    <Button Grid.Column="1" x:Name="ClearButton" Content="Limpar concluídas"
-                            Click="OnClearFinished" />
-                </Grid>
-                <ItemsControl x:Name="TransferList">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="local:TransferRow">
-                            <Border Classes="card" Padding="14" Margin="0,0,0,8">
-                                <StackPanel Spacing="8">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <TextBlock Text="{Binding Arrow}" FontSize="20" VerticalAlignment="Center" />
-                                        <StackPanel Grid.Column="1" Margin="12,0" Spacing="2">
-                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
-                                                       TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Classes="dim" Text="{Binding Status}" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
-                                            <Button Content="Cancelar" IsVisible="{Binding Active}"
-                                                    Click="OnCancelTransfer" />
-                                            <Button Content="Abrir pasta" IsVisible="{Binding CanOpen}"
-                                                    Click="OnOpenFolder" />
-                                        </StackPanel>
-                                    </Grid>
-                                    <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}"
-                                                 IsVisible="{Binding Active}"
-                                                 IsIndeterminate="{Binding Waiting}" />
+                    <!-- So as que estao em curso; o resto esta em Transferencias. -->
+                    <TextBlock x:Name="ActiveHeader" Classes="section" Text="Em curso" Margin="0,6,0,0"
+                               IsVisible="False" />
+                    <ItemsControl x:Name="ActiveList" ItemTemplate="{DynamicResource TransferTemplate}" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Transferencias -->
+            <ScrollViewer x:Name="PageTransfers" Classes="page" IsVisible="False">
+                <StackPanel Margin="28,44,28,24" Spacing="16" MaxWidth="760">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="title" Text="Transferências" />
+                        <Button Grid.Column="1" x:Name="ClearButton" Content="Limpar concluídas"
+                                VerticalAlignment="Center" Click="OnClearFinished" />
+                    </Grid>
+                    <StackPanel x:Name="NoTransfers" Spacing="6" Margin="0,48,0,0">
+                        <local:Icon Data="{StaticResource IconArrowLeftRight}" Size="34" Classes="dim"
+                                    HorizontalAlignment="Center" />
+                        <TextBlock Text="Ainda sem transferências" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Classes="dim" HorizontalAlignment="Center"
+                                   Text="O que enviar e receber nesta sessão aparece aqui." />
+                    </StackPanel>
+                    <ItemsControl x:Name="TransferList" ItemTemplate="{DynamicResource TransferTemplate}" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Definicoes -->
+            <ScrollViewer x:Name="PageSettings" Classes="page" IsVisible="False">
+                <StackPanel Margin="28,44,28,24" Spacing="16" MaxWidth="760">
+                    <TextBlock Classes="title" Text="Definições" />
+                    <Border Classes="card">
+                        <StackPanel Spacing="14">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Border Classes="avatar">
+                                    <local:Icon Data="{StaticResource IconMonitor}" Size="20" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="12,0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="dim" Text="Nome deste dispositivo" />
+                                    <TextBlock x:Name="SelfName" FontWeight="SemiBold" FontSize="15"
+                                               TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </ScrollViewer>
+                                <Button Grid.Column="2" x:Name="RenameButton" Content="Mudar nome"
+                                        VerticalAlignment="Center" Click="OnRename" IsEnabled="False" />
+                            </Grid>
+                            <Border Height="1" Background="{DynamicResource DwBorder}" />
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Border Classes="avatar">
+                                    <local:Icon Data="{StaticResource IconWifi}" Size="20" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="12,0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="dim" Text="Endereço na rede" />
+                                    <TextBlock x:Name="SelfAddress" FontWeight="Medium" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="SelfWarning" Classes="dim" IsVisible="False"
+                                               Foreground="{DynamicResource DwWarning}" />
+                                </StackPanel>
+                            </Grid>
+                            <Border Height="1" Background="{DynamicResource DwBorder}" />
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Border Classes="avatar">
+                                    <local:Icon Data="{StaticResource IconDownload}" Size="20" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="12,0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="dim" Text="Os ficheiros recebidos ficam em" />
+                                    <TextBlock x:Name="SaveFolder" FontWeight="Medium"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <Button Grid.Column="2" Content="Abrir pasta" VerticalAlignment="Center"
+                                        Click="OnOpenSaveFolder" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card" x:Name="QuitCard">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Receber em segundo plano" FontWeight="SemiBold" />
+                                <TextBlock Classes="dim"
+                                           Text="Fechar a janela não termina o DropWith: continua a receber ficheiros." />
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Sair do DropWith" VerticalAlignment="Center"
+                                    Margin="12,0,0,0" Click="OnQuit" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Spacing="2" Margin="4,8,0,0">
+                        <TextBlock x:Name="AboutVersion" Classes="dim" />
+                        <TextBlock Classes="dim" Text="Your files, everywhere." />
+                        <TextBlock Classes="dim" Text="Powered by Aptrue" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
 
         <!-- Dialogo por cima da janela, um de cada vez -->
-        <Border x:Name="Overlay" IsVisible="False" Background="#99000000">
-            <Border Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
-                    CornerRadius="12" Padding="24" Margin="24" MaxWidth="400"
+        <Border x:Name="Overlay" Grid.ColumnSpan="2" Background="{DynamicResource DwScrim}">
+            <Border x:Name="DialogCard" Background="{DynamicResource DwElevated}"
+                    BorderBrush="{DynamicResource DwBorder}" BorderThickness="1"
+                    CornerRadius="{DynamicResource DwRadiusLarge}" Padding="24" Margin="24" MaxWidth="420"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel Spacing="14">
                     <TextBlock x:Name="DialogTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
@@ -147,4 +588,31 @@
             </Border>
         </Border>
     </Grid>
+
+    <Window.Resources>
+        <!-- Uma transferencia: o que, entre quem, e o que esta a acontecer. -->
+        <DataTemplate x:Key="TransferTemplate" x:DataType="local:TransferRow">
+            <Border Classes="card row" Padding="14">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Classes="avatar" Background="{Binding StateSoftBrush}">
+                            <local:Icon Data="{Binding StateIcon}" Size="20" Foreground="{Binding StateBrush}"
+                                        Classes.settled="{Binding Settled}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0" Spacing="3" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="dim" Text="{Binding Status}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="Cancelar" IsVisible="{Binding Active}" Click="OnCancelTransfer" />
+                            <Button Content="Abrir pasta" IsVisible="{Binding CanOpen}" Click="OnOpenFolder" />
+                        </StackPanel>
+                    </Grid>
+                    <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}"
+                                 IsVisible="{Binding Active}" IsIndeterminate="{Binding Waiting}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
 </Window>

@@ -53,6 +53,7 @@ public partial class MainWindow : Window
 
     private readonly ObservableCollection<PeerRow> _peers = [];
     private readonly ObservableCollection<TransferRow> _transfers = [];
+    private readonly ObservableCollection<TransferRow> _active = [];
     private readonly SemaphoreSlim _dialogTurn = new(1, 1);
     private readonly Dictionary<IncomingPair, Dialog> _pairDialogs = [];
     private readonly Dictionary<IncomingOffer, Dialog> _offerDialogs = [];
@@ -72,20 +73,106 @@ public partial class MainWindow : Window
         InitializeComponent();
         PeerList.ItemsSource = _peers;
         TransferList.ItemsSource = _transfers;
+        ActiveList.ItemsSource = _active;
+        AboutVersion.Text = $"DropWith {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DragEnterEvent, (_, _) => SetDragging(true));
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) => SetDragging(false));
         AddHandler(DragDrop.DropEvent, OnDrop);
-        Opened += async (_, _) => await StartNode();
-        Closing += (_, _) =>
+        var started = false;
+        Opened += async (_, _) =>
         {
-            var node = _node;
-            _node = null;
-            // Diz "adeus" a rede sem prender o fecho da janela.
-            if (node is not null) Task.Run(async () => await node.DisposeAsync()).Wait(TimeSpan.FromSeconds(2));
+            // A janela volta a abrir-se depois de escondida; o dispositivo arranca uma vez.
+            if (started) return;
+            started = true;
+            await StartNode();
         };
+        Closing += OnClosing;
+    }
+
+    /// <summary>
+    /// Fechar a janela esconde-a e a app continua a receber (ha um icone na
+    /// barra de menus ou na area de notificacao para a reabrir e para sair).
+    /// </summary>
+    public bool StayInBackground { get; init; }
+
+    /// <summary>O utilizador escolheu sair de vez.</summary>
+    public event Action? QuitRequested;
+
+    private bool _shuttingDown;
+
+    private static string TrayHintMarker => Path.Combine(Program.DataDir, "tray-hint-shown");
+
+    private async void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (!StayInBackground || _shuttingDown)
+        {
+            Shutdown();
+            return;
+        }
+        e.Cancel = true;
+        if (!File.Exists(TrayHintMarker))
+        {
+            // So na primeira vez: explica para onde a app foi.
+            try
+            {
+                Directory.CreateDirectory(Program.DataDir);
+                File.WriteAllText(TrayHintMarker, "");
+            }
+            catch (IOException)
+            {
+                // Volta a explicar da proxima vez.
+            }
+            var where = OperatingSystem.IsMacOS() ? "na barra de menus" : "na área de notificação";
+            var answer = await Show(new Dialog("O DropWith continua a receber")
+                .Text($"Com a janela fechada, o DropWith fica {where} e continua a receber ficheiros. Para o terminar, use \"Sair\" nesse ícone.")
+                .Button("quit", "Sair agora")
+                .Button("stay", "Continuar a receber", primary: true));
+            if (answer == "quit")
+            {
+                QuitRequested?.Invoke();
+                return;
+            }
+        }
+        Hide();
+    }
+
+    /// <summary>Mostra a janela e passa-a para a frente.</summary>
+    public void BringToFront()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    /// <summary>Para o dispositivo (diz "adeus" a rede) antes de a app terminar.</summary>
+    public void Shutdown()
+    {
+        _shuttingDown = true;
+        var node = _node;
+        _node = null;
+        if (node is not null) Task.Run(async () => await node.DisposeAsync()).Wait(TimeSpan.FromSeconds(2));
     }
 
     public static string DefaultSaveDir { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Dropwith");
+
+    /// <summary>A zona de largar acende enquanto ha ficheiros a pairar sobre a janela.</summary>
+    private void SetDragging(bool dragging)
+    {
+        DropZone.Classes.Set("dragging", dragging);
+        DropTitle.Text = dragging ? "Largue para transferir" : "Arraste ficheiros ou pastas para aqui";
+        if (dragging && !PageHome.IsVisible) NavHome.IsChecked = true;
+    }
+
+    private void OnNavigate(object? sender, RoutedEventArgs e)
+    {
+        // Durante a construcao da janela as paginas ainda nao existem.
+        if (PageSettings is null) return;
+        PageHome.IsVisible = NavHome.IsChecked == true;
+        PageTransfers.IsVisible = NavTransfers.IsChecked == true;
+        PageSettings.IsVisible = NavSettings.IsChecked == true;
+    }
 
     private async Task StartNode()
     {
@@ -99,12 +186,19 @@ public partial class MainWindow : Window
         catch (Exception e)
         {
             SelfName.Text = "Não foi possível iniciar";
-            SelfAddress.Text = e.Message;
+            SelfState.Text = $"Não foi possível iniciar: {e.Message}";
+            ReadyDot.Fill = Brush("DwError");
+            NoPeersTitle.Text = "O DropWith não arrancou";
+            NoPeersHint.Text = e.Message;
             return;
         }
         _node = node;
         RenameButton.IsEnabled = true;
         AddButton.IsEnabled = true;
+        ChooseFilesButton.IsEnabled = true;
+        ChooseFolderButton.IsEnabled = true;
+        SaveFolder.Text = node.SaveDir;
+        QuitCard.IsVisible = StayInBackground;
         Refresh();
     }
 
@@ -133,11 +227,16 @@ public partial class MainWindow : Window
 
         SelfName.Text = node.Name;
         var addresses = DropNode.LocalAddresses();
-        SelfAddress.Text = addresses.Count == 0
-            ? "Sem ligação à rede"
-            : "Endereço: " + string.Join("  ·  ", addresses.Select(a => $"{a}:{node.Port}"));
+        var online = addresses.Count > 0;
+        SelfAddress.Text = online
+            ? string.Join("  ·  ", addresses.Select(a => $"{a}:{node.Port}"))
+            : "Sem ligação à rede";
+        SelfState.Text = online ? $"Pronto a transferir · {node.Name}" : "Sem ligação à rede";
+        ReadyDot.Fill = Brush(online ? "DwSuccess" : "DwWarning");
+        NetIcon.Data = global::Dropwith.Desktop.Icon.Named(online ? "IconWifi" : "IconWifiOff");
+        NetState.Text = online ? "Visível na rede" : "Sem rede";
         SelfWarning.IsVisible = node.DiscoveryError is not null;
-        SelfWarning.Text = "A descoberta automática não arrancou. Use \"Adicionar por endereço\".";
+        SelfWarning.Text = "A procura automática não arrancou. Use \"Adicionar por endereço\".";
 
         var views = node.Peers;
         if (!views.Select(v => v.Id).SequenceEqual(_peers.Select(p => p.Id)))
@@ -148,6 +247,15 @@ public partial class MainWindow : Window
         }
         for (var i = 0; i < views.Count; i++) _peers[i].Update(views[i]);
         NoPeers.IsVisible = views.Count == 0;
+        // O sinal so irradia enquanto a procura esta mesmo activa.
+        var searching = online && node.DiscoveryError is null;
+        NoPeers.Classes.Set("searching", searching && views.Count == 0);
+        NoPeersTitle.Text = searching ? "À procura de dispositivos…" : "Nenhum dispositivo encontrado";
+        NoPeersHint.Text = searching
+            ? "Abra o DropWith no outro dispositivo, ligado à mesma rede."
+            : online
+                ? "A procura automática não está disponível nesta rede. Use \"Adicionar por endereço\"."
+                : "Ligue este computador à rede para encontrar outros dispositivos.";
 
         var transfers = node.Transfers;
         if (!transfers.SequenceEqual(_transfers.Select(t => t.Transfer)))
@@ -160,10 +268,26 @@ public partial class MainWindow : Window
             }
         }
         foreach (var row in _transfers) row.Update();
-        TransfersHeader.IsVisible = transfers.Count > 0;
-        ClearButton.IsEnabled = transfers.Any(t => !t.Active);
+        var active = _transfers.Where(r => r.Active).ToList();
+        if (!active.SequenceEqual(_active))
+        {
+            _active.Clear();
+            foreach (var row in active) _active.Add(row);
+        }
+        ActiveHeader.IsVisible = active.Count > 0;
+        ActiveBadge.IsVisible = active.Count > 0;
+        ActiveCount.Text = active.Count.ToString();
+        NoTransfers.IsVisible = transfers.Count == 0;
+        ClearButton.IsVisible = transfers.Any(t => !t.Active);
 
         var pairs = node.PendingPairs;
+        // Um pedido novo com a janela escondida: traz-la para a frente.
+        if (StayInBackground && !IsVisible
+            && (pairs.Any(p => !_pairDialogs.ContainsKey(p))
+                || node.PendingOffers.Any(o => !_offerDialogs.ContainsKey(o))))
+        {
+            BringToFront();
+        }
         foreach (var pair in pairs)
         {
             if (!_pairDialogs.ContainsKey(pair)) _ = AskIncomingPair(node, pair);
@@ -200,18 +324,20 @@ public partial class MainWindow : Window
             foreach (var (id, label, primary) in dialog.Buttons)
             {
                 var button = new Button { Content = label, IsDefault = primary };
-                if (primary) button.Classes.Add("accent");
+                if (primary) button.Classes.Add("primary");
                 button.Click += (_, _) => dialog.Close(id);
                 DialogButtons.Children.Add(button);
             }
-            Overlay.IsVisible = true;
+            Overlay.Classes.Add("open");
             dialog.Body.OfType<TextBox>().FirstOrDefault()?.Focus();
             return await dialog.Result.Task;
         }
         finally
         {
-            Overlay.IsVisible = false;
+            Overlay.Classes.Remove("open");
+            DialogTitle.Text = "";
             DialogBody.Children.Clear();
+            DialogButtons.Children.Clear();
             _dialogTurn.Release();
         }
     }
@@ -389,6 +515,84 @@ public partial class MainWindow : Window
         await Send(row.Id, picked.Select(f => f.TryGetLocalPath()));
     }
 
+    /// <summary>
+    /// Para que dispositivo vao os ficheiros quando nao foi indicado nenhum:
+    /// o unico disponivel, ou o que o utilizador escolher.
+    /// </summary>
+    private async Task<PeerRow?> PickTarget()
+    {
+        var sendable = _peers.Where(p => p.CanSend).ToList();
+        if (sendable.Count == 1) return sendable[0];
+        if (sendable.Count == 0)
+        {
+            await Message(
+                "Nenhum dispositivo disponível",
+                _peers.Any(p => p.Trusted)
+                    ? "Os dispositivos emparelhados estão fora da rede. Abra o DropWith no outro dispositivo."
+                    : "Emparelhe primeiro com um dispositivo da lista.");
+            return null;
+        }
+        var dialog = new Dialog("Enviar para…").Button("cancel", "Cancelar");
+        foreach (var peer in sendable)
+        {
+            var choice = new Button
+            {
+                Content = peer.Name,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+            };
+            choice.Click += (_, _) => dialog.Close(peer.Id);
+            dialog.Body.Add(choice);
+        }
+        var id = await Show(dialog);
+        return sendable.FirstOrDefault(p => p.Id == id);
+    }
+
+    private async void OnChooseFiles(object? sender, RoutedEventArgs e)
+    {
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Enviar ficheiros",
+            AllowMultiple = true,
+        });
+        if (picked.Count == 0 || await PickTarget() is not { } target) return;
+        await Send(target.Id, picked.Select(f => f.TryGetLocalPath()));
+    }
+
+    private async void OnChooseFolder(object? sender, RoutedEventArgs e)
+    {
+        var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Enviar pasta",
+            AllowMultiple = false,
+        });
+        if (picked.Count == 0 || await PickTarget() is not { } target) return;
+        await Send(target.Id, picked.Select(f => f.TryGetLocalPath()));
+    }
+
+    private void OnQuit(object? sender, RoutedEventArgs e) => QuitRequested?.Invoke();
+
+    private void OnOpenSaveFolder(object? sender, RoutedEventArgs e) =>
+        OpenFolder(_node?.SaveDir ?? DefaultSaveDir);
+
+    private async void OpenFolder(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception)
+        {
+            await Message("Pasta", folder);
+        }
+    }
+
+    private static IBrush? Brush(string key) =>
+        Application.Current is { } app && app.TryFindResource(key, app.ActualThemeVariant, out var value)
+            ? value as IBrush
+            : null;
+
     private async Task Send(string peerId, IEnumerable<string?> paths)
     {
         if (_node is not { } node) return;
@@ -420,20 +624,13 @@ public partial class MainWindow : Window
     private async void OnDrop(object? sender, DragEventArgs e)
     {
         e.Handled = true;
+        SetDragging(false);
         var paths = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).ToList();
         if (paths is not { Count: > 0 }) return;
-        // Largado em cima de um dispositivo, ou em qualquer lado se so houver um emparelhado.
+        // Largado em cima de um dispositivo vai para esse; senao pergunta-se.
         var target = PeerOf(e.Source);
-        if (target is not { CanSend: true })
-        {
-            var sendable = _peers.Where(p => p.CanSend).ToList();
-            target = sendable.Count == 1 ? sendable[0] : null;
-        }
-        if (target is null)
-        {
-            await Message("Para quem?", "Largue os ficheiros em cima de um dispositivo emparelhado.");
-            return;
-        }
+        if (target is not { CanSend: true }) target = await PickTarget();
+        if (target is null) return;
         await Send(target.Id, paths);
     }
 
@@ -444,17 +641,9 @@ public partial class MainWindow : Window
 
     private void OnClearFinished(object? sender, RoutedEventArgs e) => _node?.ClearFinished();
 
-    private async void OnOpenFolder(object? sender, RoutedEventArgs e)
+    private void OnOpenFolder(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is not TransferRow row) return;
-        var folder = Path.GetDirectoryName(row.Transfer.Saved.FirstOrDefault()) ?? _node?.SaveDir ?? DefaultSaveDir;
-        try
-        {
-            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
-        }
-        catch (Exception)
-        {
-            await Message("Pasta", folder);
-        }
+        OpenFolder(Path.GetDirectoryName(row.Transfer.Saved.FirstOrDefault()) ?? _node?.SaveDir ?? DefaultSaveDir);
     }
 }

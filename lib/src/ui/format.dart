@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/models.dart';
 
@@ -21,10 +22,9 @@ String filesSummary(Transfer transfer) {
 }
 
 IconData platformIcon(String platform) => switch (platform) {
-  'android' || 'ios' => Icons.smartphone,
-  'macos' => Icons.laptop_mac,
-  'windows' => Icons.laptop_windows,
-  _ => Icons.computer,
+  'android' || 'ios' => LucideIcons.smartphone,
+  'macos' || 'windows' => LucideIcons.laptop,
+  _ => LucideIcons.monitor,
 };
 
 String platformLabel(String platform) => switch (platform) {
@@ -52,6 +52,6 @@ String errorText(String? code) => switch (code) {
     'O dispositivo tem demasiados pedidos pendentes. Tente daqui a pouco.',
   'self' => 'Esse endereço é deste dispositivo.',
   'bad_device' ||
-  'bad_reply' => 'A resposta não veio de um dispositivo Dropwith.',
+  'bad_reply' => 'A resposta não veio de um dispositivo DropWith.',
   _ => 'A transferência falhou.',
 };

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/discovery.dart';
+import '../core/models.dart';
 import '../core/node.dart';
 import 'format.dart';
 
@@ -163,7 +164,7 @@ class _OutgoingPairDialogState extends State<OutgoingPairDialog> {
         _step = _PairStep.failed;
         _failure =
             'Não foi possível ligar a ${widget.name}. Confirme que está na '
-            'mesma rede e com o Dropwith aberto.';
+            'mesma rede e com o DropWith aberto.';
       });
     }
   }
@@ -386,7 +387,7 @@ class _AddressDialogState extends State<AddressDialog> {
         children: [
           const Text(
             'Use quando o dispositivo não aparece sozinho na lista. O endereço '
-            'está no ecrã principal do Dropwith do outro dispositivo.',
+            'está no separador Definições do DropWith do outro dispositivo.',
           ),
           const SizedBox(height: 16),
           TextField(
@@ -480,6 +481,85 @@ class _RenameDialogState extends State<RenameDialog> {
           child: const Text('Cancelar'),
         ),
         FilledButton(onPressed: _submit, child: const Text('Guardar')),
+      ],
+    );
+  }
+}
+
+/// Escolha do dispositivo que recebe os ficheiros vindos do menu "Partilhar".
+/// Devolve o id do dispositivo, ou null se for cancelado.
+class ShareTargetDialog extends StatelessWidget {
+  const ShareTargetDialog({super.key, required this.node, required this.items});
+
+  final DropNode node;
+  final List<SendItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final what = items.length == 1
+        ? items.single.name
+        : '${items.length} ficheiros';
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Enviar para…'),
+      contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
+      content: ListenableBuilder(
+        listenable: node,
+        builder: (context, _) {
+          final peers = node.peers.where((p) => p.trusted).toList();
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  what,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (peers.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  child: Text(
+                    'Ainda não há dispositivos emparelhados. Emparelhe um '
+                    'dispositivo no DropWith e tente de novo.',
+                  ),
+                ),
+              for (final peer in peers)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                  enabled: peer.online && !peer.fingerprintMismatch,
+                  leading: Icon(platformIcon(peer.platform)),
+                  title: Text(
+                    peer.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    peer.fingerprintMismatch
+                        ? 'Identidade diferente da emparelhada'
+                        : peer.online
+                        ? 'Disponível'
+                        : 'Fora da rede',
+                  ),
+                  onTap: () => Navigator.of(context).pop(peer.id),
+                ),
+            ],
+          );
+        },
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
       ],
     );
   }

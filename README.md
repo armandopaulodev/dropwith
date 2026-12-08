@@ -1,4 +1,4 @@
-# Dropwith
+# DropWith
 
 Transferência de ficheiros na rede local entre Android, Windows e macOS, sem
 servidor. Cada dispositivo é cliente e servidor ao mesmo tempo, por isso
@@ -35,11 +35,13 @@ Os ficheiros recebidos ficam em `Downloads/Dropwith`.
 | --- | --- |
 | `lib/src/core/` | Protocolo em Dart (`node.dart` é o dispositivo) |
 | `lib/src/ui/` | Ecrã e diálogos da app Android |
-| `android/.../MainActivity.kt` | Multicast lock e gravação em Downloads |
+| `lib/src/background.dart` | Android: notificações, segundo plano e menu "Partilhar" |
+| `android/.../dropwith/` | Motor partilhado, serviço em primeiro plano, notificações, entrada de partilhas, gravação em Downloads |
 | `desktop/Dropwith.Core/` | Protocolo em C# (`DropNode.cs` é o dispositivo) |
 | `desktop/Dropwith.Desktop/` | Janela Avalonia |
 | `desktop/Dropwith.Peer/` | Dispositivo .NET sem interface, para o teste de compatibilidade |
 | `desktop/Dropwith.Tests/` | Testes .NET (protocolo e janela) |
+| `tools/icon/` | Gera o ícone de todas as plataformas (`dotnet run --project tools/icon`) |
 | `build-scripts/installer.iss` | Installer Windows (Inno Setup), com regra de firewall |
 
 ## Comandos
@@ -52,12 +54,37 @@ flutter build apk
 # Desktop
 dotnet test desktop/Dropwith.Tests
 dotnet run --project desktop/Dropwith.Desktop
-desktop/publish.sh              # desktop/publish/win-x64/Dropwith.exe e osx-arm64/Dropwith
+desktop/publish.sh              # desktop/publish/win-x64/Dropwith.exe e osx-arm64/Dropwith.app
 desktop/publish.sh win-x86      # outro alvo
 ```
 
 O `Dropwith.exe` é auto-contido: copia-se e corre, sem instalar o .NET. Sem o
 installer, o Windows pergunta pela firewall no primeiro arranque.
+
+## Android em segundo plano
+
+Com "Receber em segundo plano" ligado (menu do canto superior), um serviço em
+primeiro plano mantém o dispositivo activo com a app fechada. Os pedidos
+chegam como notificação, com Aceitar e Recusar. Em telemóveis Xiaomi/Redmi é
+preciso também permitir o "Início automático" e pôr a bateria da app em "Sem
+restrições", senão o sistema termina o serviço.
+
+## Design
+
+Os valores visuais (cores, raios, durações) vivem num só sítio,
+`design/tokens.json`, e os ícones de traço (Lucide) em `design/icons/`.
+Depois de alterar, `python3 tools/design.py` gera
+`lib/src/ui/tokens.dart` (Flutter) e `desktop/Dropwith.Desktop/Tokens.axaml`
+(.NET); esses dois ficheiros não se editam à mão. O ícone da app vem de
+`assets/icon-1024.png` (`dotnet run --project tools/icon`).
+
+- Android: navegação inferior (Início, Transferências, Definições).
+- Desktop: barra lateral, zona de largar ficheiros e ícone na barra de menus /
+  área de notificação; fechar a janela não termina a app.
+- As animações respeitam "reduzir movimento" no Android.
+
+Tipo de letra Inter (SIL OFL 1.1, `assets/fonts/OFL.txt`); ícones Lucide
+(ISC, `design/icons/LICENSE`).
 
 ## Requisitos de rede
 

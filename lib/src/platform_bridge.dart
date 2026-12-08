@@ -2,32 +2,40 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-/// Funcoes nativas do Android (ver MainActivity.kt). Nas outras plataformas
-/// nao fazem nada.
+/// Ficheiro que chegou pelo menu "Partilhar" do Android, ja copiado para a
+/// cache. [batch] e a pasta da copia, a apagar depois do envio.
+typedef SharedFile = ({String path, String name, String batch});
+
+/// Funcoes nativas do Android (ver android/.../DropwithEngine.kt). Nas outras
+/// plataformas nao fazem nada.
 abstract final class PlatformBridge {
   static const _channel = MethodChannel('dropwith/platform');
 
   static bool get isDesktop =>
       Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
-  /// Permite receber os anuncios multicast enquanto a app esta aberta.
-  static Future<void> acquireMulticastLock() async {
+  /// Chamadas do lado nativo: botoes das notificacoes, partilhas, "Sair".
+  static void setHandler(Future<Object?> Function(MethodCall call) handler) {
     if (!Platform.isAndroid) return;
-    try {
-      await _channel.invokeMethod<void>('acquireMulticastLock');
-    } on PlatformException {
-      // Sem o lock a descoberta pode falhar; adicionar por endereco funciona.
-    }
+    _channel.setMethodCallHandler(handler);
   }
 
-  static Future<String?> deviceName() async {
+  static Future<T?> _call<T>(String method, [Object? arguments]) async {
     if (!Platform.isAndroid) return null;
     try {
-      return await _channel.invokeMethod<String>('deviceName');
+      return await _channel.invokeMethod<T>(method, arguments);
     } on PlatformException {
+      return null;
+    } on MissingPluginException {
       return null;
     }
   }
+
+  /// Permite receber os anuncios multicast. Sem o lock a descoberta pode
+  /// falhar; adicionar por endereco funciona na mesma.
+  static Future<void> acquireMulticastLock() => _call('acquireMulticastLock');
+
+  static Future<String?> deviceName() => _call<String>('deviceName');
 
   /// Move um ficheiro recebido para Downloads/Dropwith. Devolve a descricao
   /// do local, ou null se o ficheiro ficou onde estava.
@@ -37,5 +45,62 @@ abstract final class PlatformBridge {
       'path': file.path,
       'name': relativeName,
     });
+  }
+
+  /// Se a app continua a receber com a janela fechada.
+  static Future<bool> getBackground() async =>
+      await _call<bool>('getBackground') ?? false;
+
+  static Future<void> setBackground(bool enabled) =>
+      _call('setBackground', {'enabled': enabled});
+
+  /// Liga o servico de segundo plano se a preferencia o pedir.
+  static Future<void> applyBackground() => _call('applyBackground');
+
+  static Future<void> requestNotifications() => _call('requestNotifications');
+
+  /// Mantem o processador acordado enquanto ha transferencias em curso.
+  static Future<void> setBusy(bool busy) => _call('setBusy', {'busy': busy});
+
+  /// Notificacao de oferta com os botoes Aceitar e Recusar.
+  static Future<void> notifyOffer({
+    required int id,
+    required String tid,
+    required String title,
+    required String text,
+  }) => _call('notifyOffer', {
+    'id': id,
+    'tid': tid,
+    'title': title,
+    'text': text,
+  });
+
+  static Future<void> notifyInfo({
+    required int id,
+    required String title,
+    required String text,
+    bool urgent = false,
+  }) => _call('notifyInfo', {
+    'id': id,
+    'title': title,
+    'text': text,
+    'urgent': urgent,
+  });
+
+  static Future<void> cancelNotification(int id) =>
+      _call('cancelNotification', {'id': id});
+
+  /// Ficheiros partilhados por outras apps que ainda nao foram entregues.
+  static Future<List<SharedFile>> takeShared() async {
+    final raw = await _call<List<Object?>>('takeShared') ?? const [];
+    return [
+      for (final item in raw)
+        if (item is Map)
+          (
+            path: '${item['path'] ?? ''}',
+            name: '${item['name'] ?? ''}',
+            batch: '${item['batch'] ?? ''}',
+          ),
+    ];
   }
 }
