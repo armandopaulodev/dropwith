@@ -1,0 +1,95 @@
+# Dropwith - build Windows (x64) + installer Inno Setup
+# -------------------------------------------------------
+# O Flutter so compila para Windows numa maquina Windows, por isso o .exe sai
+# daqui e nao do Mac.
+# Execucao manual (Actions -> Windows -> Run workflow) -> guarda o installer e
+# um zip portatil como artifacts do run (7 dias).
+# Push de uma tag `v*` (ex: v1.0.0) -> alem disso cria uma GitHub Release.
+
+name: Windows
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.8'
+          channel: stable
+          cache: true
+
+      - name: Versao do pubspec
+        id: version
+        run: |
+          $line = Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)'
+          $version = $line.Matches[0].Groups[1].Value
+          if ('${{ github.ref_type }}' -eq 'tag') {
+            $tagVersion = '${{ github.ref_name }}'.TrimStart('v')
+            if ($tagVersion -ne $version) {
+              throw "pubspec.yaml tem version=$version mas a tag e v$tagVersion."
+            }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - run: flutter pub get
+
+      - run: flutter test
+
+      - run: flutter build windows --release
+
+      # O runtime do Visual C++ nao vem com o Windows; sem estas DLLs ao lado
+      # do .exe a app nao arranca numa maquina limpa.
+      - name: Juntar runtime do Visual C++
+        run: |
+          $out = 'build/windows/x64/runner/Release'
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$env:SystemRoot\System32\$dll" $out
+          }
+
+      - name: Zip portatil
+        run: |
+          New-Item -ItemType Directory -Path build/installer -Force | Out-Null
+          Compress-Archive -Path build/windows/x64/runner/Release/* `
+            -DestinationPath "build/installer/Dropwith-${{ steps.version.outputs.version }}-x64.zip"
+
+      - name: Instalar Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Installer
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" `
+            "/DMyAppVersion=${{ steps.version.outputs.version }}" build-scripts\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup falhou (exit $LASTEXITCODE)" }
+
+      - name: Guardar como artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dropwith-windows
+          path: |
+            build/installer/*.exe
+            build/installer/*.zip
+          retention-days: 7
+
+      - name: Criar GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem build/installer -File | ForEach-Object { $_.FullName }
+          gh release create '${{ github.ref_name }}' @files `
+            --title 'Dropwith ${{ github.ref_name }}' `
+            --generate-notes
