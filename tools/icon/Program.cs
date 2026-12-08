@@ -60,6 +60,22 @@ byte[] Encode(SKBitmap bitmap)
     return data.ToArray();
 }
 
+// A marca do GitHub (design/github-mark.path, grelha de 24) a branco, para a
+// app Android a pintar na cor do tema.
+byte[] GithubMark(int size)
+{
+    using var surface = SKSurface.Create(new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Premul));
+    var canvas = surface.Canvas;
+    canvas.Clear(SKColors.Transparent);
+    canvas.Scale(size / 24f);
+    using var path = SKPath.ParseSvgPathData(File.ReadAllText("design/github-mark.path").Trim());
+    using var paint = new SKPaint { Color = SKColors.White, IsAntialias = true };
+    canvas.DrawPath(path, paint);
+    using var image = surface.Snapshot();
+    using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+    return data.ToArray();
+}
+
 void Write(string path, byte[] bytes)
 {
     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -102,6 +118,7 @@ Write($"{Assets}/dropwith.png", Rounded(192, crop: new SKRect(176, 152, 872, 848
 // O mesmo logotipo no cabecalho da app Android.
 Write("assets/icon-192.png", Rounded(192, crop: new SKRect(176, 152, 872, 848)));
 Write($"{Assets}/tray-template.png", Outline(44));
+Write("assets/github-mark.png", GithubMark(96));
 
 // macOS: as imagens do .iconset; o publish.sh converte-as com o iconutil.
 foreach (var size in new[] { 16, 32, 128, 256, 512 })

@@ -265,7 +265,8 @@ public sealed partial class DropNode : IAsyncDisposable
                         Trusted: trusted is not null,
                         FingerprintMismatch: mismatch,
                         live?.Address.ToString() ?? trusted?.Host,
-                        live?.Info.Port ?? trusted?.Port));
+                        live?.Info.Port ?? trusted?.Port,
+                        AutoAccept: trusted?.AutoAccept ?? false));
                 }
             }
             list.Sort((a, b) => a.Online != b.Online
@@ -447,6 +448,18 @@ public sealed partial class DropNode : IAsyncDisposable
     public void ClearFinished()
     {
         lock (_gate) _transfers.RemoveAll(t => !t.Active);
+        Notify();
+    }
+
+    /// <summary>Aceitar sem perguntar os ficheiros de um dispositivo emparelhado.</summary>
+    public void SetAutoAccept(string peerId, bool enabled)
+    {
+        lock (_gate)
+        {
+            if (!_store.Trusted.TryGetValue(peerId, out var peer) || peer.AutoAccept == enabled) return;
+            peer.AutoAccept = enabled;
+            _store.Save();
+        }
         Notify();
     }
 
@@ -1252,6 +1265,8 @@ public sealed partial class DropNode : IAsyncDisposable
             if (_offers.Values.Count(o => !o.Decision.Task.IsCompleted) >= 5) throw new Fail(429, "busy");
             _offers[tid] = offer;
             _transfers.Insert(0, transfer);
+            // Aceite a partida: nunca chega a ser um pedido pendente.
+            if (peer.AutoAccept) offer.Decision.TrySetResult(true);
         }
         Notify();
 

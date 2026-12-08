@@ -104,10 +104,20 @@ public sealed class WindowTests
             File.WriteAllBytes(file, new byte[300_000]);
             var sent = phone.SendFiles(mine.Identity.Id, [new SendItem(file, "fotografia.jpg")]);
             await Until(() => Texts(window).Any(t => t.StartsWith("fotografia.jpg  (293")));
+            // Com "aceitar automaticamente" marcado, o envio seguinte nao pergunta.
+            window.GetVisualDescendants().OfType<CheckBox>()
+                .Single(c => c.Content as string == "Aceitar automaticamente deste dispositivo").IsChecked = true;
             Shot(window, "3-oferta");
             Click(window, "Aceitar");
             await Until(() => !sent.Active);
             Assert.Equal(TransferState.Done, sent.State);
+            await Until(() => Texts(window).Contains("Android · Emparelhado · Disponível · Aceita automaticamente"));
+            var second = phone.SendFiles(mine.Identity.Id, [new SendItem(file, "segunda.jpg")]);
+            await Until(() => !second.Active);
+            Assert.Equal(TransferState.Done, second.State);
+            Assert.DoesNotContain("Aceitar", Texts(window));
+            mine.SetAutoAccept(phone.Identity.Id, false);
+            await Until(() => Texts(window).Contains("Android · Emparelhado · Disponível"));
             // Terminada, sai de "Em curso" no Inicio e fica em Transferencias.
             window.FindControl<RadioButton>("NavTransfers")!.IsChecked = true;
             await Until(() => Texts(window).Contains(

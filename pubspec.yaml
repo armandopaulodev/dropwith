@@ -65,6 +65,7 @@ flutter:
 
   assets:
     - assets/icon-192.png
+    - assets/github-mark.png
 
   fonts:
     - family: Inter

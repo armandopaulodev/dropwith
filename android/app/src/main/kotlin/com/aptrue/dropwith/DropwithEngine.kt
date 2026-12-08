@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
@@ -151,6 +152,19 @@ object DropwithEngine {
             "cancelNotification" -> {
                 Notifier.cancel(app, call.argument<Int>("id")!!)
                 result.success(null)
+            }
+            "openUrl" -> {
+                val url = call.argument<String>("url")
+                try {
+                    app.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                    result.success(true)
+                } catch (e: Exception) {
+                    // Sem navegador instalado.
+                    result.success(false)
+                }
             }
             "takeShared" -> {
                 result.success(ArrayList(shared))

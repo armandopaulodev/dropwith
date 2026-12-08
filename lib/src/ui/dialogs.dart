@@ -264,6 +264,7 @@ class IncomingOfferDialog extends StatefulWidget {
 
 class _IncomingOfferDialogState extends State<IncomingOfferDialog> {
   bool _closed = false;
+  bool _always = false;
 
   @override
   void initState() {
@@ -324,6 +325,20 @@ class _IncomingOfferDialogState extends State<IncomingOfferDialog> {
               padding: const EdgeInsets.only(top: 4),
               child: Text('e mais $hidden', style: muted),
             ),
+          const SizedBox(height: 8),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            dense: true,
+            value: _always,
+            onChanged: (value) => setState(() => _always = value ?? false),
+            title: const Text('Aceitar automaticamente deste dispositivo'),
+            subtitle: Text(
+              'Os próximos envios de ${transfer.peerName} entram sem '
+              'perguntar. Pode desligar no menu do dispositivo.',
+              style: muted,
+            ),
+          ),
         ],
       ),
       actions: [
@@ -336,6 +351,9 @@ class _IncomingOfferDialogState extends State<IncomingOfferDialog> {
         ),
         FilledButton(
           onPressed: () {
+            if (_always) {
+              widget.node.setAutoAccept(widget.offer.transfer.peerId, true);
+            }
             widget.node.acceptOffer(widget.offer);
             _close();
           },

@@ -20,9 +20,19 @@ public sealed class Icon : Control
     public static readonly StyledProperty<double> SizeProperty =
         AvaloniaProperty.Register<Icon, double>(nameof(Size), 20);
 
+    /// <summary>Preencher a forma em vez de a tracar (marcas, como a do GitHub).</summary>
+    public static readonly StyledProperty<bool> FilledProperty =
+        AvaloniaProperty.Register<Icon, bool>(nameof(Filled));
+
+    public bool Filled
+    {
+        get => GetValue(FilledProperty);
+        set => SetValue(FilledProperty, value);
+    }
+
     static Icon()
     {
-        AffectsRender<Icon>(DataProperty, ForegroundProperty, SizeProperty);
+        AffectsRender<Icon>(DataProperty, ForegroundProperty, SizeProperty, FilledProperty);
         AffectsMeasure<Icon>(SizeProperty);
     }
 
@@ -58,7 +68,8 @@ public sealed class Icon : Control
         var pen = new Pen(brush, Math.Max(1.5, 1.8 / scale) , lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
         using (context.PushTransform(Matrix.CreateScale(scale, scale)))
         {
-            context.DrawGeometry(null, pen, data);
+            if (Filled) context.DrawGeometry(brush, null, data);
+            else context.DrawGeometry(null, pen, data);
         }
     }
 }

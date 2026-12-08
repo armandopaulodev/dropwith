@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../platform_bridge.dart';
 import 'theme.dart';
 
 /// "DropWith" com a segunda metade na cor de destaque.
@@ -29,16 +30,41 @@ class Wordmark extends StatelessWidget {
   }
 }
 
+const repositoryUrl = 'https://github.com/armandopaulodev/dropwith';
+
+/// Rodape: "Powered by Aptrue" e a ligacao ao repositorio.
 class PoweredBy extends StatelessWidget {
   const PoweredBy({super.key});
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 28, bottom: 8),
-    child: Text(
-      'Powered by Aptrue',
-      textAlign: TextAlign.center,
-      style: TextStyle(fontSize: 11.5, color: context.dw.disabled),
+    padding: const EdgeInsets.only(top: 20),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          'Powered by Aptrue',
+          style: TextStyle(fontSize: 11.5, color: context.dw.disabled),
+        ),
+        IconButton(
+          tooltip: 'Código no GitHub',
+          onPressed: () async {
+            final opened = await PlatformBridge.openUrl(repositoryUrl);
+            if (!opened && context.mounted) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text(repositoryUrl)));
+            }
+          },
+          icon: Image.asset(
+            'assets/github-mark.png',
+            width: 18,
+            height: 18,
+            color: context.dw.dim,
+            errorBuilder: (_, _, _) => const SizedBox(width: 18, height: 18),
+          ),
+        ),
+      ],
     ),
   );
 }

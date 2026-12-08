@@ -347,6 +347,7 @@ class _HomePageState extends State<HomePage> {
         ? () => _pickFolderAndSend(peer)
         : null,
     onForget: () => _forget(peer),
+    onAutoAccept: () => node.setAutoAccept(peer.id, !peer.autoAccept),
     onDrop: (details) => _dropped(peer, details),
   );
 
@@ -855,10 +856,12 @@ class _PeerTile extends StatefulWidget {
     required this.onSend,
     required this.onSendFolder,
     required this.onForget,
+    required this.onAutoAccept,
     required this.onDrop,
   });
 
   final PeerView peer;
+  final VoidCallback onAutoAccept;
   final VoidCallback onPair;
   final VoidCallback onSend;
   final VoidCallback? onSendFolder;
@@ -877,6 +880,7 @@ class _PeerTileState extends State<_PeerTile> {
     final peer = widget.peer;
     final c = context.dw;
     final canSend = peer.trusted && peer.online && !peer.fingerprintMismatch;
+    final auto = peer.autoAccept ? ' · Aceita automaticamente' : '';
     final (status, dot) = switch (peer) {
       _ when _hovering => ('Largue para transferir', c.accent),
       PeerView(fingerprintMismatch: true) => (
@@ -884,10 +888,13 @@ class _PeerTileState extends State<_PeerTile> {
         c.error,
       ),
       PeerView(trusted: true, online: true) => (
-        'Emparelhado · Disponível',
+        'Emparelhado · Disponível$auto',
         c.success,
       ),
-      PeerView(trusted: true) => ('Emparelhado · Fora da rede', c.disabled),
+      PeerView(trusted: true) => (
+        'Emparelhado · Fora da rede$auto',
+        c.disabled,
+      ),
       _ => ('${platformLabel(peer.platform)} · Por emparelhar', c.accent),
     };
     final tile = AnimatedContainer(
@@ -955,6 +962,11 @@ class _PeerTileState extends State<_PeerTile> {
                     value: widget.onPair,
                     child: const Text('Emparelhar novamente'),
                   ),
+                CheckedPopupMenuItem(
+                  checked: peer.autoAccept,
+                  value: widget.onAutoAccept,
+                  child: const Text('Aceitar automaticamente'),
+                ),
                 PopupMenuItem(
                   value: widget.onForget,
                   child: const Text('Esquecer'),

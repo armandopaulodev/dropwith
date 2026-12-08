@@ -161,7 +161,22 @@ public partial class MainWindow : Window
     private void SetDragging(bool dragging)
     {
         DropZone.Classes.Set("dragging", dragging);
-        DropTitle.Text = dragging ? "Largue para transferir" : "Arraste ficheiros ou pastas para aqui";
+        var sendable = _peers.Where(p => p.CanSend).ToList();
+        DropTitle.Text = !dragging
+            ? "Arraste ficheiros ou pastas para aqui"
+            : sendable.Count switch
+            {
+                0 => "Nenhum dispositivo disponível para receber",
+                1 => $"Largue para enviar para {sendable[0].Name}",
+                _ => "Largue em cima de um dispositivo",
+            };
+        DropSubtitle.Text = dragging && sendable.Count > 1
+            ? "ou aqui, para escolher a seguir."
+            : "ou escolha-os e diga para que dispositivo vão.";
+        if (!dragging)
+        {
+            foreach (var peer in _peers) peer.SetDrag(false, false);
+        }
         if (dragging && !PageHome.IsVisible) NavHome.IsChecked = true;
     }
 
@@ -384,8 +399,16 @@ public partial class MainWindow : Window
         }
         if (transfer.Files.Count > 8) dialog.Text($"… e mais {transfer.Files.Count - 8}", dim: true);
         dialog.Text($"Ficam em {node.SaveDir}", dim: true).Button("no", "Recusar").Button("yes", "Aceitar", primary: true);
+        var always = new CheckBox
+        {
+            Content = "Aceitar automaticamente deste dispositivo",
+            Margin = new Thickness(0, 4, 0, 0),
+        };
+        ToolTip.SetTip(always, "Os próximos envios entram sem perguntar. Pode desligar no menu do dispositivo.");
+        dialog.Body.Add(always);
         _offerDialogs[offer] = dialog;
         var answer = await Show(dialog);
+        if (answer == "yes" && always.IsChecked == true) node.SetAutoAccept(transfer.PeerId, true);
         if (answer == "yes") node.AcceptOffer(offer);
         else if (answer == "no") node.DeclineOffer(offer);
         _offerDialogs.Remove(offer);
@@ -572,6 +595,25 @@ public partial class MainWindow : Window
 
     private void OnQuit(object? sender, RoutedEventArgs e) => QuitRequested?.Invoke();
 
+    private void OnToggleAutoAccept(object? sender, RoutedEventArgs e)
+    {
+        if (_node is { } node && PeerOf(sender) is { } row) node.SetAutoAccept(row.Id, !row.AutoAccept);
+    }
+
+    public const string RepositoryUrl = "https://github.com/armandopaulodev/dropwith";
+
+    private async void OnOpenRepository(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!await Launcher.LaunchUriAsync(new Uri(RepositoryUrl))) await Message("GitHub", RepositoryUrl);
+        }
+        catch (Exception)
+        {
+            await Message("GitHub", RepositoryUrl);
+        }
+    }
+
     private void OnOpenSaveFolder(object? sender, RoutedEventArgs e) =>
         OpenFolder(_node?.SaveDir ?? DefaultSaveDir);
 
@@ -617,8 +659,14 @@ public partial class MainWindow : Window
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+        var files = e.DataTransfer.Contains(DataFormat.File);
+        e.DragEffects = files ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
+        if (!files) return;
+        // Os dispositivos que podem receber ficam marcados; o que esta por
+        // baixo do cursor acende.
+        var over = PeerOf(e.Source);
+        foreach (var peer in _peers) peer.SetDrag(true, ReferenceEquals(peer, over));
     }
 
     private async void OnDrop(object? sender, DragEventArgs e)

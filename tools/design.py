@@ -140,6 +140,9 @@ def axaml():
     for svg in sorted((ROOT / "design/icons").glob("*.svg")):
         paths = " ".join(element_path(el) for el in ET.parse(svg).getroot())
         out.append(f'    <StreamGeometry x:Key="{icon_key(svg.stem)}">{paths}</StreamGeometry>')
+    mark = (ROOT / "design/github-mark.path").read_text().strip()
+    out.append("    <!-- Marca do GitHub (preenchida, nao e traco). -->")
+    out.append(f'    <StreamGeometry x:Key="MarkGithub">{mark}</StreamGeometry>')
     out.append("</ResourceDictionary>")
     (ROOT / "desktop/Dropwith.Desktop/Tokens.axaml").write_text("\n".join(out) + "\n")
 

@@ -217,6 +217,7 @@ class DropNode extends ChangeNotifier {
           fingerprintMismatch: mismatch,
           host: live?.address.address ?? trusted?.host,
           port: live?.info.port ?? trusted?.port,
+          autoAccept: trusted?.autoAccept ?? false,
         ),
       );
     }
@@ -331,6 +332,15 @@ class DropNode extends ChangeNotifier {
   /// Tira da lista as transferencias que ja terminaram.
   void clearFinished() {
     transfers.removeWhere((t) => !t.active);
+    _notify();
+  }
+
+  /// Aceitar sem perguntar os ficheiros de um dispositivo emparelhado.
+  Future<void> setAutoAccept(String peerId, bool enabled) async {
+    final peer = store.trusted[peerId];
+    if (peer == null || peer.autoAccept == enabled) return;
+    peer.autoAccept = enabled;
+    await store.save();
     _notify();
   }
 
@@ -1033,6 +1043,8 @@ class DropNode extends ChangeNotifier {
     final offer = IncomingOffer._(transfer);
     _offers[tid] = offer;
     transfers.insert(0, transfer);
+    // Aceite a partida: nunca chega a ser um pedido pendente.
+    if (peer.autoAccept) offer._decision.complete(true);
     _notify();
 
     final accepted = await offer._decision.future.timeout(

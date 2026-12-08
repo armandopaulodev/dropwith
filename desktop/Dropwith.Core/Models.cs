@@ -104,6 +104,12 @@ public sealed class TrustedPeer
     public string? Host { get; set; }
     public int? Port { get; set; }
 
+    /// <summary>
+    /// Os ficheiros deste dispositivo sao aceites sem perguntar. Decisao so
+    /// deste lado; nao e comunicada ao outro dispositivo.
+    /// </summary>
+    public bool AutoAccept { get; set; }
+
     public JsonObject ToJson() => new()
     {
         ["id"] = Id,
@@ -113,6 +119,7 @@ public sealed class TrustedPeer
         ["token"] = Token,
         ["host"] = Host,
         ["port"] = Port,
+        ["auto"] = AutoAccept,
     };
 
     public static TrustedPeer? FromJson(JsonNode? json)
@@ -131,6 +138,7 @@ public sealed class TrustedPeer
             Token = token,
             Host = Json.String(map["host"]),
             Port = (int?)Json.Int(map["port"]),
+            AutoAccept = Json.Bool(map["auto"]) == true,
         };
     }
 }
@@ -158,7 +166,8 @@ public sealed record PeerView(
     bool Trusted,
     bool FingerprintMismatch,
     string? Host,
-    int? Port);
+    int? Port,
+    bool AutoAccept = false);
 
 /// <param name="Name">Caminho relativo com '/' como separador (permite enviar pastas).</param>
 public sealed record FileMeta(string Id, string Name, long Size)

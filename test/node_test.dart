@@ -350,6 +350,48 @@ void main() {
     expect(File('${b.saveDir.path}/n.txt').existsSync(), isFalse);
   });
 
+  test('aceitar automaticamente vale so para quem o ligou', () async {
+    final a = await makeNode('a');
+    final b = await makeNode('b');
+    await pair(a, b);
+    await b.setAutoAccept(a.identity.id, true);
+    expect(b.peers.single.autoAccept, isTrue);
+    expect(a.peers.single.autoAccept, isFalse);
+
+    // a -> b: entra sem nunca ficar pendente.
+    var asked = false;
+    b.addListener(() => asked = asked || b.pendingOffers.isNotEmpty);
+    final sent = a.sendFiles(b.identity.id, [
+      SendItem(makeFile('auto.txt', 500), 'auto.txt'),
+    ]);
+    await until(() => !sent.active);
+    expect(sent.state, TransferState.done);
+    expect(asked, isFalse);
+    expect(File('${b.saveDir.path}/auto.txt').lengthSync(), 500);
+
+    // b -> a: a nao ligou nada, continua a perguntar.
+    final back = b.sendFiles(a.identity.id, [
+      SendItem(makeFile('volta.txt', 50), 'volta.txt'),
+    ]);
+    await until(() => a.pendingOffers.isNotEmpty);
+    a.declineOffer(a.pendingOffers.single);
+    await until(() => back.state == TransferState.declined);
+
+    // Desligado, volta a perguntar; esquecer apaga a escolha.
+    await b.setAutoAccept(a.identity.id, false);
+    final again = a.sendFiles(b.identity.id, [
+      SendItem(makeFile('n2.txt', 50), 'n2.txt'),
+    ]);
+    await until(() => b.pendingOffers.isNotEmpty);
+    b.declineOffer(b.pendingOffers.single);
+    await until(() => !again.active);
+    await b.setAutoAccept(a.identity.id, true);
+    expect(b.store.trusted[a.identity.id]!.toJson()['auto'], isTrue);
+    await b.forget(a.identity.id);
+    await pair(a, b);
+    expect(b.peers.single.autoAccept, isFalse);
+  });
+
   test('o emissor cancela enquanto espera pela resposta', () async {
     final a = await makeNode('a');
     final b = await makeNode('b');

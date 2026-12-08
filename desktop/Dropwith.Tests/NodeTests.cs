@@ -134,6 +134,38 @@ public sealed class NodeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Aceitar_automaticamente_vale_so_para_quem_o_ligou()
+    {
+        var a = await MakeNode("a");
+        var b = await MakeNode("b");
+        await Pair(a, b);
+        b.SetAutoAccept(a.Identity.Id, true);
+        Assert.True(b.Peers.Single().AutoAccept);
+        Assert.False(a.Peers.Single().AutoAccept);
+
+        var asked = false;
+        b.Changed += () => asked |= b.PendingOffers.Count > 0;
+        var sent = a.SendFiles(b.Identity.Id, [new SendItem(MakeFile("auto.txt", 500), "auto.txt")]);
+        await Until(() => !sent.Active);
+        Assert.Equal(TransferState.Done, sent.State);
+        Assert.False(asked);
+        Assert.Equal(500, new FileInfo(Path.Combine(b.SaveDir, "auto.txt")).Length);
+
+        // b -> a: a nao ligou nada, continua a perguntar.
+        var back = b.SendFiles(a.Identity.Id, [new SendItem(MakeFile("volta.txt", 50), "volta.txt")]);
+        await Until(() => a.PendingOffers.Count > 0);
+        a.DeclineOffer(a.PendingOffers.Single());
+        await Until(() => !back.Active);
+        Assert.Equal(TransferState.Declined, back.State);
+
+        b.SetAutoAccept(a.Identity.Id, false);
+        var again = a.SendFiles(b.Identity.Id, [new SendItem(MakeFile("n2.txt", 50), "n2.txt")]);
+        await Until(() => b.PendingOffers.Count > 0);
+        b.DeclineOffer(b.PendingOffers.Single());
+        await Until(() => !again.Active);
+    }
+
+    [Fact]
     public async Task Sem_emparelhamento_ou_com_outro_certificado_e_recusado()
     {
         var a = await MakeNode("a");

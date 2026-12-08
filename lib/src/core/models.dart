@@ -65,12 +65,17 @@ class TrustedPeer {
     required this.token,
     this.host,
     this.port,
+    this.autoAccept = false,
   });
 
   final String id;
   String name;
   String platform;
   final String fingerprint;
+
+  /// Os ficheiros deste dispositivo sao aceites sem perguntar. Decisao so
+  /// deste lado; nao e comunicada ao outro dispositivo.
+  bool autoAccept;
 
   /// Segredo partilhado, derivado no emparelhamento. Autentica os pedidos.
   final String token;
@@ -85,6 +90,7 @@ class TrustedPeer {
     'token': token,
     'host': host,
     'port': port,
+    'auto': autoAccept,
   };
 
   static TrustedPeer? fromJson(Object? json) {
@@ -103,6 +109,7 @@ class TrustedPeer {
       token: token,
       host: json['host'] is String ? json['host'] as String : null,
       port: json['port'] is int ? json['port'] as int : null,
+      autoAccept: json['auto'] == true,
     );
   }
 }
@@ -135,6 +142,7 @@ class PeerView {
     required this.fingerprintMismatch,
     this.host,
     this.port,
+    this.autoAccept = false,
   });
 
   final String id;
@@ -147,6 +155,9 @@ class PeerView {
   final bool fingerprintMismatch;
   final String? host;
   final int? port;
+
+  /// Emparelhado e com "aceitar automaticamente" ligado neste dispositivo.
+  final bool autoAccept;
 }
 
 class FileMeta {

@@ -19,6 +19,8 @@ public abstract class Row : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
+    protected void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
     /// <summary>Pincel do tema actual (Tokens.axaml), por nome.</summary>
     protected static IBrush? Brush(string key) =>
         Application.Current is { } app && app.TryFindResource(key, app.ActualThemeVariant, out var value)
@@ -36,6 +38,10 @@ public sealed class PeerRow(string id) : Row
     private bool _trusted;
     private bool _canPair;
     private bool _canSend;
+    private bool _autoAccept;
+    private bool _droppable;
+    private bool _dropTarget;
+    private string _baseStatus = "";
 
     public string Id { get; } = id;
     public PeerView? View { get; private set; }
@@ -47,6 +53,22 @@ public sealed class PeerRow(string id) : Row
     public bool Trusted { get => _trusted; private set => Set(ref _trusted, value); }
     public bool CanPair { get => _canPair; private set => Set(ref _canPair, value); }
     public bool CanSend { get => _canSend; private set => Set(ref _canSend, value); }
+    public bool AutoAccept { get => _autoAccept; private set => Set(ref _autoAccept, value); }
+
+    public string AutoLabel => AutoAccept ? "Deixar de aceitar automaticamente" : "Aceitar automaticamente";
+
+    /// <summary>Ha ficheiros a ser arrastados e este dispositivo pode recebe-los.</summary>
+    public bool Droppable { get => _droppable; private set => Set(ref _droppable, value); }
+
+    /// <summary>Os ficheiros arrastados estao por cima deste dispositivo.</summary>
+    public bool DropTarget { get => _dropTarget; private set => Set(ref _dropTarget, value); }
+
+    public void SetDrag(bool dragging, bool over)
+    {
+        Droppable = dragging && CanSend;
+        DropTarget = Droppable && over;
+        Status = DropTarget ? "Largue para enviar para este dispositivo" : _baseStatus;
+    }
 
     public void Update(PeerView view)
     {
@@ -57,16 +79,23 @@ public sealed class PeerRow(string id) : Row
         var reachable = view.Online && view.Host is not null && view.Port is not null;
         CanPair = reachable && (!view.Trusted || view.FingerprintMismatch);
         CanSend = view.Trusted && view.Online && !view.FingerprintMismatch;
+        if (AutoAccept != view.AutoAccept)
+        {
+            AutoAccept = view.AutoAccept;
+            Notify(nameof(AutoLabel));
+        }
         var platform = Format.PlatformLabel(view.Platform);
+        var auto = view.AutoAccept ? " · Aceita automaticamente" : "";
         // O estado nunca depende so da cor: ha sempre um texto ao lado.
-        (Status, StatusBrush) = view switch
+        (_baseStatus, StatusBrush) = view switch
         {
             { FingerprintMismatch: true } =>
                 ("Identidade diferente da emparelhada. Só emparelhe de novo se o reinstalou.", Brush("DwError")),
-            { Trusted: true, Online: true } => ($"{platform} · Emparelhado · Disponível", Brush("DwSuccess")),
-            { Trusted: true } => ($"{platform} · Emparelhado · Fora da rede", Brush("DwDisabled")),
+            { Trusted: true, Online: true } => ($"{platform} · Emparelhado · Disponível{auto}", Brush("DwSuccess")),
+            { Trusted: true } => ($"{platform} · Emparelhado · Fora da rede{auto}", Brush("DwDisabled")),
             _ => ($"{platform} · Disponível · Por emparelhar", Brush("DwAccent")),
         };
+        if (!DropTarget) Status = _baseStatus;
     }
 }
 

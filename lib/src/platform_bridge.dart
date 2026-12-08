@@ -103,4 +103,8 @@ abstract final class PlatformBridge {
           ),
     ];
   }
+
+  /// Abre uma ligacao no navegador. Falso se nao foi possivel.
+  static Future<bool> openUrl(String url) async =>
+      await _call<bool>('openUrl', {'url': url}) ?? false;
 }

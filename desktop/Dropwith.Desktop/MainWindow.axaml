@@ -46,6 +46,7 @@
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="BorderBrush" Duration="0:0:0.15" />
+                    <BrushTransition Property="Background" Duration="0:0:0.15" />
                 </Transitions>
             </Setter>
         </Style>
@@ -67,6 +68,15 @@
         </Style>
         <Style Selector="Border.card.row:pointerover">
             <Setter Property="BorderBrush" Value="{DynamicResource DwDisabled}" />
+        </Style>
+        <!-- Ao arrastar ficheiros: os dispositivos que os podem receber ficam
+             marcados, e o que esta por baixo do cursor acende. -->
+        <Style Selector="Border.card.row.droppable">
+            <Setter Property="BorderBrush" Value="{DynamicResource DwAccent}" />
+        </Style>
+        <Style Selector="Border.card.row.target">
+            <Setter Property="BorderBrush" Value="{DynamicResource DwAccent}" />
+            <Setter Property="Background" Value="{DynamicResource DwAccentSoft}" />
         </Style>
 
         <!-- ============================== botoes ============================= -->
@@ -335,8 +345,16 @@
                                     Data="{StaticResource IconWifiOff}" />
                         <TextBlock x:Name="NetState" Classes="dim" Text="A iniciar…" VerticalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock Classes="dim" Text="Powered by Aptrue" FontSize="11.5" Margin="4,0"
-                               Foreground="{DynamicResource DwDisabled}" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="4,0,0,0">
+                        <TextBlock Classes="dim" Text="Powered by Aptrue" FontSize="11.5"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource DwDisabled}" />
+                        <Button Grid.Column="1" Classes="icon" Padding="6" Click="OnOpenRepository"
+                                ToolTip.Tip="Código no GitHub">
+                            <local:Icon Data="{StaticResource MarkGithub}" Filled="True" Size="16"
+                                        Classes="dim" />
+                        </Button>
+                    </Grid>
                 </StackPanel>
 
                 <StackPanel>
@@ -442,7 +460,9 @@
                     <ItemsControl x:Name="PeerList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:PeerRow">
-                                <Border Classes="card row" Padding="14">
+                                <Border Classes="card row" Padding="14"
+                                        Classes.droppable="{Binding Droppable}"
+                                        Classes.target="{Binding DropTarget}">
                                     <Grid ColumnDefinitions="Auto,*,Auto">
                                         <Border Classes="avatar">
                                             <local:Icon Data="{Binding PlatformIcon}" Size="20" />
@@ -468,9 +488,17 @@
                                                 <local:Icon Data="{StaticResource IconFolder}" Size="17" />
                                             </Button>
                                             <Button Classes="icon" IsVisible="{Binding Trusted}"
-                                                    ToolTip.Tip="Esquecer este dispositivo" Click="OnForget">
-                                                <local:Icon Data="{StaticResource IconX}" Size="17"
+                                                    ToolTip.Tip="Mais opções">
+                                                <local:Icon Data="{StaticResource IconEllipsis}" Size="17"
                                                             Classes="dim" />
+                                                <Button.Flyout>
+                                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                        <MenuItem Header="{Binding AutoLabel}"
+                                                                  Click="OnToggleAutoAccept" />
+                                                        <MenuItem Header="Esquecer este dispositivo"
+                                                                  Click="OnForget" />
+                                                    </MenuFlyout>
+                                                </Button.Flyout>
                                             </Button>
                                         </StackPanel>
                                     </Grid>
