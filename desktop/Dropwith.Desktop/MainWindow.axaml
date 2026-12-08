@@ -1,0 +1,150 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Dropwith.Desktop"
+        x:Class="Dropwith.Desktop.MainWindow"
+        Title="Dropwith"
+        Width="480" Height="760" MinWidth="380" MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        DragDrop.AllowDrop="True">
+    <Window.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+        <Style Selector="Border.badge">
+            <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.badge > TextBlock">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.dim">
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="WrapPanel.actions > Button">
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+    </Window.Styles>
+
+    <Grid>
+        <ScrollViewer>
+            <StackPanel Margin="20" Spacing="14" MaxWidth="640">
+
+                <!-- Este dispositivo -->
+                <Border Classes="card">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="dim" Text="Este dispositivo" />
+                            <TextBlock x:Name="SelfName" FontSize="20" FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
+                            <TextBlock x:Name="SelfAddress" Classes="dim" />
+                            <TextBlock x:Name="SelfWarning" Classes="dim" Foreground="#D9822B" IsVisible="False" />
+                        </StackPanel>
+                        <Button Grid.Column="1" x:Name="RenameButton" Content="Mudar nome"
+                                VerticalAlignment="Top" Click="OnRename" IsEnabled="False" />
+                    </Grid>
+                </Border>
+
+                <!-- Dispositivos -->
+                <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                    <TextBlock Classes="section" Text="Dispositivos" />
+                    <Button Grid.Column="1" x:Name="AddButton" Content="Adicionar por endereço"
+                            Click="OnAddByAddress" IsEnabled="False" />
+                </Grid>
+                <TextBlock x:Name="NoPeers" Classes="dim"
+                           Text="À procura de dispositivos na rede… Abra o Dropwith no outro dispositivo, ligado à mesma rede." />
+                <ItemsControl x:Name="PeerList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:PeerRow">
+                            <Border Classes="card" Padding="14" Margin="0,0,0,8">
+                                <StackPanel Spacing="10">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <Border Classes="badge">
+                                            <TextBlock Text="{Binding Platform}" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="12,0" Spacing="2">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="dim" Text="{Binding Status}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Content="Esquecer" VerticalAlignment="Top"
+                                                IsVisible="{Binding Trusted}" Click="OnForget" />
+                                    </Grid>
+                                    <WrapPanel Classes="actions" IsVisible="{Binding HasActions}">
+                                        <Button Content="Emparelhar" IsVisible="{Binding CanPair}" Click="OnPair" />
+                                        <Button Content="Enviar ficheiros" IsVisible="{Binding CanSend}"
+                                                Click="OnSendFiles" />
+                                        <Button Content="Enviar pasta" IsVisible="{Binding CanSend}"
+                                                Click="OnSendFolder" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Transferencias -->
+                <Grid x:Name="TransfersHeader" ColumnDefinitions="*,Auto" Margin="0,6,0,0" IsVisible="False">
+                    <TextBlock Classes="section" Text="Transferências" />
+                    <Button Grid.Column="1" x:Name="ClearButton" Content="Limpar concluídas"
+                            Click="OnClearFinished" />
+                </Grid>
+                <ItemsControl x:Name="TransferList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:TransferRow">
+                            <Border Classes="card" Padding="14" Margin="0,0,0,8">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <TextBlock Text="{Binding Arrow}" FontSize="20" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" Margin="12,0" Spacing="2">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="dim" Text="{Binding Status}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                                            <Button Content="Cancelar" IsVisible="{Binding Active}"
+                                                    Click="OnCancelTransfer" />
+                                            <Button Content="Abrir pasta" IsVisible="{Binding CanOpen}"
+                                                    Click="OnOpenFolder" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}"
+                                                 IsVisible="{Binding Active}"
+                                                 IsIndeterminate="{Binding Waiting}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Dialogo por cima da janela, um de cada vez -->
+        <Border x:Name="Overlay" IsVisible="False" Background="#99000000">
+            <Border Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+                    CornerRadius="12" Padding="24" Margin="24" MaxWidth="400"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel Spacing="14">
+                    <TextBlock x:Name="DialogTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <ScrollViewer MaxHeight="360">
+                        <StackPanel x:Name="DialogBody" Spacing="10" />
+                    </ScrollViewer>
+                    <StackPanel x:Name="DialogButtons" Orientation="Horizontal" Spacing="8"
+                                HorizontalAlignment="Right" />
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
+</Window>

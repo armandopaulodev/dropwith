@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Dropwith.Core/Dropwith.Core.csproj" />
+  <Project Path="Dropwith.Desktop/Dropwith.Desktop.csproj" />
+  <Project Path="Dropwith.Peer/Dropwith.Peer.csproj" />
+  <Project Path="Dropwith.Tests/Dropwith.Tests.csproj" />
+</Solution>

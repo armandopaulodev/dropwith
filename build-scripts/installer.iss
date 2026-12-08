@@ -1,15 +1,15 @@
 ; Dropwith - installer Windows (x64)
 ; Compilado pelo workflow .github/workflows/windows.yml:
 ;   iscc /DMyAppVersion=1.0.0 build-scripts\installer.iss
-; Entrada: build\windows\x64\runner\Release (flutter build windows --release)
+; Entrada: desktop\publish\win-x64 (desktop/publish.sh win-x64, ou dotnet publish)
 ; Saida:   build\installer\Dropwith-Setup-<versao>-x64.exe
 
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.0"
 #endif
 #define MyAppName "Dropwith"
-#define MyAppExe "dropwith.exe"
-#define SourceDir "..\build\windows\x64\runner\Release"
+#define MyAppExe "Dropwith.exe"
+#define SourceDir "..\desktop\publish\win-x64"
 
 [Setup]
 ; NAO mudar o AppId: e o que permite ao Inno tratar upgrades.
@@ -27,7 +27,6 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir=..\build\installer
 OutputBaseFilename=Dropwith-Setup-{#MyAppVersion}-x64
-SetupIconFile=..\windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExe}
 Compression=lzma2
 SolidCompression=yes

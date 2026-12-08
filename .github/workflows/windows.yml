@@ -1,9 +1,10 @@
-# Dropwith - build Windows (x64) + installer Inno Setup
-# -------------------------------------------------------
-# O Flutter so compila para Windows numa maquina Windows, por isso o .exe sai
-# daqui e nao do Mac.
+# Dropwith desktop (.NET) - testes + installer Windows (x64)
+# -----------------------------------------------------------
+# O Dropwith.exe compila em qualquer sistema (desktop/publish.sh); este
+# workflow existe para correr os testes em Windows e para o Inno Setup, que
+# so corre em Windows.
 # Execucao manual (Actions -> Windows -> Run workflow) -> guarda o installer e
-# um zip portatil como artifacts do run (7 dias).
+# o .exe como artifacts do run (7 dias).
 # Push de uma tag `v*` (ex: v1.0.0) -> alem disso cria uma GitHub Release.
 
 name: Windows
@@ -26,45 +27,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: subosito/flutter-action@v2
+      - uses: actions/setup-dotnet@v4
         with:
-          flutter-version: '3.41.8'
-          channel: stable
-          cache: true
+          dotnet-version: '10.0.x'
 
-      - name: Versao do pubspec
+      - name: Versao do projecto
         id: version
         run: |
-          $line = Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)'
+          $line = Select-String -Path desktop/Dropwith.Desktop/Dropwith.Desktop.csproj -Pattern '<Version>([0-9.]+)</Version>'
           $version = $line.Matches[0].Groups[1].Value
           if ('${{ github.ref_type }}' -eq 'tag') {
             $tagVersion = '${{ github.ref_name }}'.TrimStart('v')
             if ($tagVersion -ne $version) {
-              throw "pubspec.yaml tem version=$version mas a tag e v$tagVersion."
+              throw "Dropwith.Desktop.csproj tem Version=$version mas a tag e v$tagVersion."
             }
           }
           "version=$version" >> $env:GITHUB_OUTPUT
 
-      - run: flutter pub get
+      - name: Testes
+        run: dotnet test desktop/Dropwith.Tests
 
-      - run: flutter test
-
-      - run: flutter build windows --release
-
-      # O runtime do Visual C++ nao vem com o Windows; sem estas DLLs ao lado
-      # do .exe a app nao arranca numa maquina limpa.
-      - name: Juntar runtime do Visual C++
+      - name: Publish win-x64
         run: |
-          $out = 'build/windows/x64/runner/Release'
-          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
-            Copy-Item "$env:SystemRoot\System32\$dll" $out
-          }
-
-      - name: Zip portatil
-        run: |
-          New-Item -ItemType Directory -Path build/installer -Force | Out-Null
-          Compress-Archive -Path build/windows/x64/runner/Release/* `
-            -DestinationPath "build/installer/Dropwith-${{ steps.version.outputs.version }}-x64.zip"
+          dotnet publish desktop/Dropwith.Desktop/Dropwith.Desktop.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:DebugType=embedded `
+            -o desktop/publish/win-x64
+          if ($LASTEXITCODE -ne 0) { throw "publish falhou (exit $LASTEXITCODE)" }
+          Remove-Item desktop/publish/win-x64/*.pdb -ErrorAction SilentlyContinue
 
       - name: Instalar Inno Setup
         run: choco install innosetup --no-progress -y
@@ -74,14 +65,14 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" `
             "/DMyAppVersion=${{ steps.version.outputs.version }}" build-scripts\installer.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup falhou (exit $LASTEXITCODE)" }
+          Copy-Item desktop/publish/win-x64/Dropwith.exe `
+            "build/installer/Dropwith-${{ steps.version.outputs.version }}-x64-portatil.exe"
 
       - name: Guardar como artifact
         uses: actions/upload-artifact@v4
         with:
           name: dropwith-windows
-          path: |
-            build/installer/*.exe
-            build/installer/*.zip
+          path: build/installer/*.exe
           retention-days: 7
 
       - name: Criar GitHub Release
@@ -89,7 +80,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = Get-ChildItem build/installer -File | ForEach-Object { $_.FullName }
+          $files = Get-ChildItem build/installer -Filter *.exe | ForEach-Object { $_.FullName }
           gh release create '${{ github.ref_name }}' @files `
             --title 'Dropwith ${{ github.ref_name }}' `
             --generate-notes
