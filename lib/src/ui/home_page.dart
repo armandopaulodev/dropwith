@@ -247,13 +247,23 @@ class _HomePageState extends State<HomePage> {
 
   void _send(PeerView peer, List<SendItem> items) {
     if (items.isEmpty) return;
+    final copies = _outboxFolders(items);
     try {
-      node.sendFiles(peer.id, items);
+      final transfer = node.sendFiles(peer.id, items);
+      widget.background?.deleteAfter(transfer, copies);
     } on NodeException catch (e) {
+      widget.background?.discard(copies);
       _toast(errorText(e.code));
     } on FileSystemException {
+      widget.background?.discard(copies);
       _toast(errorText('file_read'));
     }
+  }
+
+  /// Pastas da cache com copias feitas para este envio (so no Android).
+  static Set<String> _outboxFolders(List<SendItem> items) {
+    final pattern = RegExp(r'^.*/outbox/\d+(?=/)');
+    return {for (final item in items) ?pattern.stringMatch(item.file.path)};
   }
 
   Future<void> _pickAndSend(PeerView peer) async {
@@ -263,8 +273,8 @@ class _HomePageState extends State<HomePage> {
 
   /// "Enviar ficheiros" sem dispositivo indicado: escolhe-se depois, ou vai
   /// para o unico disponivel.
-  Future<void> _pickThenChoose() async {
-    final items = await _pickItems();
+  Future<void> _pickThenChoose({bool folder = false}) async {
+    final items = folder ? await _pickFolderItems() : await _pickItems();
     if (items == null || items.isEmpty || !mounted) return;
     final sendable = node.peers.where(_canSend).toList();
     var target = sendable.length == 1 ? sendable.single : null;
@@ -277,7 +287,38 @@ class _HomePageState extends State<HomePage> {
     if (target != null) {
       _send(target, items);
       if (mounted) setState(() => _tab = 0);
+    } else {
+      widget.background?.discard(_outboxFolders(items));
     }
+  }
+
+  /// "Enviar ficheiros": ficheiros soltos ou uma pasta inteira.
+  Future<void> _chooseWhatToSend() async {
+    final folder = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(LucideIcons.file),
+              title: const Text('Ficheiros'),
+              subtitle: const Text('Um ou vários ficheiros'),
+              onTap: () => Navigator.of(context).pop(false),
+            ),
+            ListTile(
+              leading: const Icon(LucideIcons.folder),
+              title: const Text('Uma pasta'),
+              subtitle: const Text('A pasta inteira, com tudo o que contém'),
+              onTap: () => Navigator.of(context).pop(true),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (folder == null || !mounted) return;
+    await _pickThenChoose(folder: folder);
   }
 
   static bool _canSend(PeerView peer) =>
@@ -336,15 +377,68 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Future<void> _pickFolderAndSend(PeerView peer) async {
+  /// Escolhe uma pasta e devolve todos os ficheiros que ela contem, com o
+  /// caminho relativo (comecando pelo nome da pasta). Null se foi cancelado
+  /// ou nao ha nada para enviar.
+  Future<List<SendItem>?> _pickFolderItems() async {
     final uri = await FilePicker.pickDirectory();
-    if (uri == null || uri.scheme != 'file') return;
-    final items = await collectSendItems([uri.toFilePath()]);
+    if (uri == null || !mounted) return null;
+    String? path;
+    if (uri.scheme == 'file') {
+      path = uri.toFilePath();
+    } else if (Platform.isAndroid) {
+      // O Android so da um URI de conteudo: a pasta e copiada para a cache,
+      // o que pode demorar se for grande.
+      path = await _whileBusy(
+        'A preparar a pasta…',
+        () async => PlatformBridge.copyFolder(uri, await newOutboxDirectory()),
+      );
+      if (path == null) {
+        _toast(errorText('file_read'));
+        return null;
+      }
+    }
+    if (path == null) return null;
+    final items = await collectSendItems([path]);
     if (items.isEmpty) {
       _toast('A pasta está vazia.');
-      return;
+      return null;
     }
-    _send(peer, items);
+    return items;
+  }
+
+  /// Mostra um aviso que nao se pode fechar enquanto [work] decorre.
+  Future<T> _whileBusy<T>(String message, Future<T> Function() work) async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final dialog = _present<void>(
+      (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(
+            children: [
+              const SizedBox.square(
+                dimension: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+              const SizedBox(width: 16),
+              Expanded(child: Text(message)),
+            ],
+          ),
+        ),
+      ),
+      dismissible: false,
+    );
+    try {
+      return await work();
+    } finally {
+      navigator.pop();
+      await dialog;
+    }
+  }
+
+  Future<void> _pickFolderAndSend(PeerView peer) async {
+    final items = await _pickFolderItems();
+    if (items != null) _send(peer, items);
   }
 
   Future<void> _dropped(PeerView peer, DropDoneDetails details) async {
@@ -381,9 +475,7 @@ class _HomePageState extends State<HomePage> {
     peer: peer,
     onPair: () => _pair(peer),
     onSend: () => _pickAndSend(peer),
-    onSendFolder: PlatformBridge.isDesktop
-        ? () => _pickFolderAndSend(peer)
-        : null,
+    onSendFolder: () => _pickFolderAndSend(peer),
     onForget: () => _forget(peer),
     onAutoAccept: () => node.setAutoAccept(peer.id, !peer.autoAccept),
     onDrop: (details) => _dropped(peer, details),
@@ -464,7 +556,7 @@ class _HomePageState extends State<HomePage> {
                 icon: LucideIcons.send,
                 label: 'Enviar ficheiros',
                 primary: true,
-                onTap: _pickThenChoose,
+                onTap: _chooseWhatToSend,
               ),
             ),
             const SizedBox(width: 12),

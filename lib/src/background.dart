@@ -167,6 +167,22 @@ class BackgroundCoordinator {
     }
   }
 
+  /// Copias temporarias de um envio, a apagar quando ele terminar.
+  void deleteAfter(Transfer transfer, Set<String> folders) {
+    if (folders.isEmpty) return;
+    if (!transfer.active) {
+      _deleteFolders(folders);
+      return;
+    }
+    _sharedTransfers[transfer.tid] = {
+      ...?_sharedTransfers[transfer.tid],
+      ...folders,
+    };
+  }
+
+  /// Apaga copias temporarias que afinal nao foram enviadas.
+  void discard(Set<String> folders) => _deleteFolders(folders);
+
   void discardShared() {
     final batch = shared.value;
     shared.value = null;

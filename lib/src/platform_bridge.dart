@@ -127,6 +127,12 @@ abstract final class PlatformBridge {
     ];
   }
 
+  /// Copia a pasta escolhida no selector do sistema ([tree], um URI de
+  /// conteudo) para dentro de [dest], com as subpastas. Devolve o caminho da
+  /// copia, ou null se a pasta nao pode ser lida.
+  static Future<String?> copyFolder(Uri tree, Directory dest) =>
+      _call<String>('copyFolder', {'uri': '$tree', 'dest': dest.path});
+
   /// Abre uma ligacao no navegador. Falso se nao foi possivel.
   static Future<bool> openUrl(String url) async =>
       await _call<bool>('openUrl', {'url': url}) ?? false;

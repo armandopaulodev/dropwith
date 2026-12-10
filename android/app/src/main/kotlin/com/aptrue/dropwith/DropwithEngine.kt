@@ -183,6 +183,23 @@ object DropwithEngine {
                     result.success(false)
                 }
             }
+            "copyFolder" -> {
+                val uri = call.argument<String>("uri")
+                val dest = call.argument<String>("dest")
+                if (uri == null || dest == null) {
+                    result.error("bad_args", "uri and dest are required", null)
+                } else {
+                    thread {
+                        val copied = runCatching { FolderCopy.copy(app, Uri.parse(uri), File(dest)) }
+                        mainHandler.post {
+                            copied.fold(
+                                { result.success(it) },
+                                { result.error("copy_failed", it.message, null) },
+                            )
+                        }
+                    }
+                }
+            }
             "takeShared" -> {
                 result.success(ArrayList(shared))
                 shared.clear()
