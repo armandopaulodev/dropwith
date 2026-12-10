@@ -263,7 +263,10 @@ class _HomePageState extends State<HomePage> {
   /// Pastas da cache com copias feitas para este envio (so no Android).
   static Set<String> _outboxFolders(List<SendItem> items) {
     final pattern = RegExp(r'^.*/outbox/\d+(?=/)');
-    return {for (final item in items) ?pattern.stringMatch(item.file.path)};
+    return {
+      for (final item in items)
+        if (item.file case final file?) ?pattern.stringMatch(file.path),
+    };
   }
 
   Future<void> _pickAndSend(PeerView peer) async {
@@ -383,23 +386,23 @@ class _HomePageState extends State<HomePage> {
   Future<List<SendItem>?> _pickFolderItems() async {
     final uri = await FilePicker.pickDirectory();
     if (uri == null || !mounted) return null;
-    String? path;
+    final List<SendItem>? items;
     if (uri.scheme == 'file') {
-      path = uri.toFilePath();
+      items = await collectSendItems([uri.toFilePath()]);
     } else if (Platform.isAndroid) {
-      // O Android so da um URI de conteudo: a pasta e copiada para a cache,
-      // o que pode demorar se for grande.
-      path = await _whileBusy(
-        'A preparar a pasta…',
-        () async => PlatformBridge.copyFolder(uri, await newOutboxDirectory()),
+      // O Android so da um URI de conteudo: os ficheiros sao listados agora
+      // e lidos directamente da pasta durante o envio.
+      items = await _whileBusy(
+        'A ler a pasta…',
+        () => PlatformBridge.listFolder(uri),
       );
-      if (path == null) {
+      if (items == null) {
         _toast(errorText('file_read'));
         return null;
       }
+    } else {
+      return null;
     }
-    if (path == null) return null;
-    final items = await collectSendItems([path]);
     if (items.isEmpty) {
       _toast('A pasta está vazia.');
       return null;

@@ -43,6 +43,7 @@ object DropwithEngine {
     private var multicastLock: WifiManager.MulticastLock? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val shared = ArrayList<Map<String, String>>()
+    private val io = java.util.concurrent.Executors.newCachedThreadPool()
 
     /** A janela, enquanto existir (para pedir permissoes). */
     var activity: WeakReference<MainActivity>? = null
@@ -183,28 +184,42 @@ object DropwithEngine {
                     result.success(false)
                 }
             }
-            "copyFolder" -> {
+            "listFolder" -> {
                 val uri = call.argument<String>("uri")
-                val dest = call.argument<String>("dest")
-                if (uri == null || dest == null) {
-                    result.error("bad_args", "uri and dest are required", null)
-                } else {
-                    thread {
-                        val copied = runCatching { FolderCopy.copy(app, Uri.parse(uri), File(dest)) }
-                        mainHandler.post {
-                            copied.fold(
-                                { result.success(it) },
-                                { result.error("copy_failed", it.message, null) },
-                            )
-                        }
-                    }
-                }
+                background(result, "list_failed") { FolderSource.list(app, Uri.parse(uri)) }
+            }
+            "sourceOpen" -> {
+                val uri = call.argument<String>("uri")
+                val offset = call.argument<Number>("offset")?.toLong() ?: 0L
+                background(result, "read_failed") { FolderSource.open(app, Uri.parse(uri), offset) }
+            }
+            "sourceRead" -> {
+                val handle = call.argument<Int>("handle") ?: 0
+                val count = (call.argument<Int>("count") ?: 0).coerceIn(1, 4 shl 20)
+                background(result, "read_failed") { FolderSource.read(handle, count) }
+            }
+            "sourceClose" -> {
+                val handle = call.argument<Int>("handle") ?: 0
+                background(result, "read_failed") { FolderSource.close(handle); null }
             }
             "takeShared" -> {
                 result.success(ArrayList(shared))
                 shared.clear()
             }
             else -> result.notImplemented()
+        }
+    }
+
+    /** Corre [work] fora da thread principal e responde ao lado Dart. */
+    private fun <T> background(result: MethodChannel.Result, error: String, work: () -> T) {
+        io.execute {
+            val outcome = runCatching(work)
+            mainHandler.post {
+                outcome.fold(
+                    { result.success(it) },
+                    { result.error(error, it.message, null) },
+                )
+            }
         }
     }
 

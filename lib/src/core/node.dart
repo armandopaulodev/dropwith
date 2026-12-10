@@ -582,7 +582,7 @@ class DropNode extends ChangeNotifier {
         FileMeta(
           id: 'f$i',
           name: sanitizeRelativePath(items[i].name),
-          size: items[i].file.lengthSync(),
+          size: items[i].source.size,
         ),
     ];
     final transfer = Transfer(
@@ -651,7 +651,7 @@ class DropNode extends ChangeNotifier {
           out,
           client,
           meta,
-          out.items[i].file,
+          out.items[i].source,
           base,
         );
         base += meta.size;
@@ -698,7 +698,7 @@ class DropNode extends ChangeNotifier {
     _Outgoing out,
     PeerClient client,
     FileMeta meta,
-    File file,
+    SendSource file,
     int base,
   ) async {
     final transfer = out.transfer;

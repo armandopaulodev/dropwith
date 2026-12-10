@@ -183,12 +183,42 @@ class FileMeta {
   }
 }
 
-/// Ficheiro local a enviar, com o nome (caminho relativo) a mostrar ao destino.
-class SendItem {
-  const SendItem(this.file, this.name);
+/// De onde vem os bytes de um ficheiro a enviar. O tamanho tem de ser
+/// conhecido a partida e a leitura tem de poder comecar a meio (retoma).
+abstract interface class SendSource {
+  int get size;
+
+  /// Bytes de [start] (inclusive) a [end] (exclusive).
+  Stream<List<int>> openRead(int start, int end);
+}
+
+/// Ficheiro normal do sistema de ficheiros.
+class FileSource implements SendSource {
+  const FileSource(this.file);
 
   final File file;
+
+  @override
+  int get size => file.lengthSync();
+
+  @override
+  Stream<List<int>> openRead(int start, int end) => file.openRead(start, end);
+}
+
+/// Ficheiro a enviar, com o nome (caminho relativo) a mostrar ao destino.
+class SendItem {
+  SendItem(File file, this.name) : source = FileSource(file);
+
+  const SendItem.from(this.source, this.name);
+
+  final SendSource source;
   final String name;
+
+  /// O ficheiro local, se a origem for um.
+  File? get file => switch (source) {
+    FileSource(:final file) => file,
+    _ => null,
+  };
 }
 
 enum TransferState { waiting, transferring, done, declined, cancelled, failed }

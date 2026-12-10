@@ -24,7 +24,7 @@ void main() {
       'Projeto/a.txt',
       'Projeto/docs/b.txt',
     ]);
-    expect(items.every((i) => i.file.existsSync()), isTrue);
+    expect(items.every((i) => i.file!.existsSync()), isTrue);
   });
 
   test('parseAddress', () {

@@ -480,4 +480,62 @@ void main() {
     expect(sanitizeRelativePath('a?b*.txt. '), 'a_b_.txt');
     expect(sanitizeRelativePath('../..'), 'ficheiro');
   });
+
+  test('envia de uma origem que nao e um ficheiro local', () async {
+    final a = await makeNode('a');
+    final b = await makeNode('b');
+    await pair(a, b);
+    await b.setAutoAccept(a.identity.id, true);
+    final random = Random(7);
+    final bytes = List<int>.generate(
+      700 * 1024 + 17,
+      (_) => random.nextInt(256),
+    );
+    final sent = a.sendFiles(b.identity.id, [
+      SendItem.from(_MemorySource(bytes), 'Fotos/2026/praia.jpg'),
+      SendItem.from(_MemorySource(const []), 'Fotos/vazio.txt'),
+    ]);
+    expect(sent.total, bytes.length);
+    await until(() => !sent.active);
+    expect(sent.state, TransferState.done);
+    expect(
+      File('${b.saveDir.path}/Fotos/2026/praia.jpg').readAsBytesSync(),
+      bytes,
+    );
+    expect(File('${b.saveDir.path}/Fotos/vazio.txt').lengthSync(), 0);
+  });
+
+  test('uma origem que falha a meio falha o envio', () async {
+    final a = await makeNode('a');
+    final b = await makeNode('b');
+    await pair(a, b);
+    await b.setAutoAccept(a.identity.id, true);
+    final sent = a.sendFiles(b.identity.id, [
+      SendItem.from(_MemorySource(List.filled(5000, 1), failAt: 2000), 'x.bin'),
+    ]);
+    await until(() => !sent.active);
+    expect(sent.state, TransferState.failed);
+    expect(sent.error, 'file_read');
+  });
+}
+
+/// Origem em memoria, entregue aos bocados como a leitura nativa do Android.
+class _MemorySource implements SendSource {
+  const _MemorySource(this.bytes, {this.failAt});
+
+  final List<int> bytes;
+  final int? failAt;
+
+  @override
+  int get size => bytes.length;
+
+  @override
+  Stream<List<int>> openRead(int start, int end) async* {
+    for (var at = start; at < end; at += 1000) {
+      if (failAt != null && at >= failAt!) {
+        throw const FileSystemException('unexpected end of file');
+      }
+      yield bytes.sublist(at, min(at + 1000, end));
+    }
+  }
 }

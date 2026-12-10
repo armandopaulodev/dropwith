@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'core/models.dart';
+
 /// Ficheiro que chegou pelo menu "Partilhar" do Android, ja copiado para a
 /// cache. [batch] e a pasta da copia, a apagar depois do envio.
 typedef SharedFile = ({String path, String name, String batch});
@@ -127,13 +129,73 @@ abstract final class PlatformBridge {
     ];
   }
 
-  /// Copia a pasta escolhida no selector do sistema ([tree], um URI de
-  /// conteudo) para dentro de [dest], com as subpastas. Devolve o caminho da
-  /// copia, ou null se a pasta nao pode ser lida.
-  static Future<String?> copyFolder(Uri tree, Directory dest) =>
-      _call<String>('copyFolder', {'uri': '$tree', 'dest': dest.path});
+  /// Ficheiros de uma pasta escolhida no selector do sistema ([tree], um
+  /// URI de conteudo), com as subpastas. Sao lidos directamente da origem
+  /// durante o envio. Null se a pasta nao pode ser lida.
+  static Future<List<SendItem>?> listFolder(Uri tree) async {
+    final raw = await _call<List<Object?>>('listFolder', {'uri': '$tree'});
+    if (raw == null) return null;
+    final items = [
+      for (final entry in raw)
+        if (entry case {
+          'uri': final String uri,
+          'name': final String name,
+          'size': final int size,
+        })
+          SendItem.from(ContentSource(uri, size), name),
+    ];
+    items.sort((a, b) => a.name.compareTo(b.name));
+    return items;
+  }
 
   /// Abre uma ligacao no navegador. Falso se nao foi possivel.
   static Future<bool> openUrl(String url) async =>
       await _call<bool>('openUrl', {'url': url}) ?? false;
+}
+
+/// Ficheiro do Android acessivel so por URI de conteudo. Os bytes sao pedidos
+/// ao lado nativo aos bocados, a medida que o envio avanca.
+class ContentSource implements SendSource {
+  const ContentSource(this.uri, this.size);
+
+  static const _channel = MethodChannel('dropwith/platform');
+  static const _chunk = 1 << 20;
+
+  final String uri;
+
+  @override
+  final int size;
+
+  @override
+  Stream<List<int>> openRead(int start, int end) async* {
+    int? handle;
+    try {
+      handle = await _channel.invokeMethod<int>('sourceOpen', {
+        'uri': uri,
+        'offset': start,
+      });
+      if (handle == null) throw FileSystemException('open failed', uri);
+      var left = end - start;
+      while (left > 0) {
+        final bytes = await _channel.invokeMethod<Uint8List>('sourceRead', {
+          'handle': handle,
+          'count': left < _chunk ? left : _chunk,
+        });
+        // O ficheiro encolheu desde que foi listado.
+        if (bytes == null || bytes.isEmpty) {
+          throw FileSystemException('unexpected end of file', uri);
+        }
+        left -= bytes.length;
+        yield bytes;
+      }
+    } on PlatformException catch (e) {
+      throw FileSystemException(e.message ?? 'read failed', uri);
+    } on MissingPluginException {
+      throw FileSystemException('read failed', uri);
+    } finally {
+      if (handle != null) {
+        _channel.invokeMethod<void>('sourceClose', {'handle': handle}).ignore();
+      }
+    }
+  }
 }
